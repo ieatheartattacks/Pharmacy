@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedSync — Medication Synchronization Optimizer</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600;700&display=swap');
+:root{--bg:#f4f1ec;--surface:#faf8f4;--ink:#1a1814;--ink2:#4a4540;--ink3:#9a948c;--rule:#dedad4;--accent:#c85a2a;--green:#2a6e4a;--amber:#b87820;--red:#b83030;--blue:#2a508e}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:'Sora',sans-serif;font-size:14px;line-height:1.6;min-height:100vh}
+header{background:var(--ink);color:var(--bg);padding:24px 40px 0}
+.header-top{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding-bottom:20px}
+.logo-mark{font-family:'DM Mono',monospace;font-size:22px;font-weight:500;letter-spacing:-1px;color:#fff}
+.logo-mark span{color:var(--accent)}
+.logo-sub{font-size:11px;color:#666;font-family:'DM Mono',monospace;letter-spacing:1.5px;text-transform:uppercase;margin-top:3px}
+.header-note{font-size:11px;color:#555;font-family:'DM Mono',monospace;text-align:right;line-height:1.7}
+.tab-bar{display:flex}
+.tab-btn{font-family:'DM Mono',monospace;font-size:11px;font-weight:500;letter-spacing:1px;text-transform:uppercase;padding:10px 22px;background:transparent;border:none;color:#555;cursor:pointer;border-bottom:3px solid transparent;transition:color .15s,border-color .15s}
+.tab-btn:hover{color:#999}
+.tab-btn.active{color:#fff;border-bottom-color:var(--accent)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+main{max-width:1140px;margin:0 auto;padding:28px 24px 60px}
+.two-pane{display:grid;grid-template-columns:420px 1fr;gap:24px;align-items:start}
+@media(max-width:860px){.two-pane{grid-template-columns:1fr}header{padding:16px 16px 0}.header-top{flex-direction:column;align-items:flex-start}}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:2px;overflow:hidden}
+.panel-head{padding:11px 18px;border-bottom:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between;background:var(--bg)}
+.panel-head h2{font-family:'DM Mono',monospace;font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:2px;color:var(--ink2)}
+.panel-body{padding:18px}
+.field{margin-bottom:13px}
+.field label{display:block;font-family:'DM Mono',monospace;font-size:10px;font-weight:500;letter-spacing:1px;text-transform:uppercase;color:var(--ink3);margin-bottom:4px}
+input[type=text],input[type=date],select{width:100%;background:#fff;border:1px solid var(--rule);border-radius:2px;color:var(--ink);font-family:'DM Mono',monospace;font-size:13px;padding:7px 10px;outline:none;transition:border-color .15s,box-shadow .15s;appearance:none;-webkit-appearance:none}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(200,90,42,.1)}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239a948c'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.rx-table-head{display:grid;grid-template-columns:1fr 90px 100px 32px;gap:8px;padding:0 0 5px;border-bottom:2px solid var(--ink)}
+.rx-table-head span{font-family:'DM Mono',monospace;font-size:9px;font-weight:500;text-transform:uppercase;letter-spacing:1.2px;color:var(--ink3)}
+.rx-scroll{max-height:240px;overflow-y:auto;margin-top:7px}
+.rx-scroll::-webkit-scrollbar{width:3px}
+.rx-scroll::-webkit-scrollbar-thumb{background:var(--rule)}
+.rx-row{display:grid;grid-template-columns:1fr 90px 100px 32px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--rule);animation:fadeSlide .2s ease}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.rx-row input,.rx-row select{padding:5px 8px;font-size:12px}
+.btn-add-rx{width:100%;margin-top:10px;padding:7px;background:transparent;border:1px dashed var(--rule);border-radius:2px;font-family:'DM Mono',monospace;font-size:11px;color:var(--ink3);cursor:pointer;transition:all .15s}
+.btn-add-rx:hover{border-color:var(--accent);color:var(--accent);background:rgba(200,90,42,.03)}
+.btn-remove{background:transparent;border:none;color:var(--rule);cursor:pointer;font-size:18px;line-height:1;padding:0;transition:color .15s;display:flex;align-items:center;justify-content:center}
+.btn-remove:hover{color:var(--red)}
+.btn-calculate{width:100%;margin-top:18px;padding:13px 20px;background:var(--ink);color:var(--bg);border:none;border-radius:2px;font-family:'Sora',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-calculate:hover{background:#2e2a26}
+.btn-calculate:active{background:var(--accent)}
+.btn-reset{font-family:'DM Mono',monospace;font-size:10px;font-weight:500;padding:4px 10px;background:transparent;border:1px solid var(--rule);border-radius:2px;color:var(--ink3);cursor:pointer;transition:all .15s;letter-spacing:.3px;white-space:nowrap}
+.btn-reset:hover{border-color:var(--red);color:var(--red);background:rgba(184,48,48,.04)}
+.empty-state{padding:50px 20px;text-align:center;color:var(--ink3);font-family:'DM Mono',monospace;font-size:12px;line-height:2.2}
+.empty-icon{font-size:28px;display:block;margin-bottom:10px;opacity:.35}
+.sync-card{border:1px solid var(--rule);border-radius:2px;margin-bottom:13px;overflow:hidden;transition:box-shadow .2s;animation:fadeSlide .3s ease both}
+.sync-card:hover{box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.sync-card.best{border-color:var(--green);border-top-width:3px}
+.card-header{padding:13px 15px 11px;background:#fff;display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--rule)}
+.card-date{font-family:'Sora',sans-serif;font-size:16px;font-weight:700;color:var(--ink);letter-spacing:-.3px}
+.card-meta{font-family:'DM Mono',monospace;font-size:10px;color:var(--ink3);margin-top:2px}
+.best-badge{background:var(--green);color:#fff;font-family:'DM Mono',monospace;font-size:9px;font-weight:500;letter-spacing:1.5px;text-transform:uppercase;padding:3px 8px;border-radius:2px;flex-shrink:0}
+.card-stats{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--rule)}
+.stat-cell{padding:9px 12px;border-right:1px solid var(--rule);text-align:center}
+.stat-cell:last-child{border-right:none}
+.stat-val{font-family:'DM Mono',monospace;font-size:19px;font-weight:500;line-height:1}
+.stat-lbl{font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--ink3);margin-top:3px}
+.c-green{color:var(--green)}.c-red{color:var(--red)}.c-amber{color:var(--amber)}.c-blue{color:var(--blue)}
+.tag{font-family:'DM Mono',monospace;font-size:9px;font-weight:500;padding:2px 6px;border-radius:2px;white-space:nowrap;text-align:center;display:inline-block}
+.tag-sync{background:rgba(42,110,74,.12);color:var(--green)}
+.tag-bridge{background:rgba(184,120,32,.12);color:var(--amber)}
+.tag-early{background:rgba(42,80,142,.12);color:var(--blue)}
+.tag-manual{background:rgba(184,48,48,.12);color:var(--red)}
+.tag-ctrl{background:rgba(184,48,48,.08);color:var(--red);border:1px solid rgba(184,48,48,.2)}
+.ovr-flag{font-family:'DM Mono',monospace;font-size:9px;color:var(--amber)}
+.rx-breakdown{padding:0 15px 11px;background:var(--surface)}
+.breakdown-title{font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--ink3);padding:9px 0 5px;border-bottom:1px solid var(--rule);margin-bottom:4px}
+.bd-row{display:grid;grid-template-columns:1fr 60px auto auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid rgba(0,0,0,.04);font-size:12px}
+.bd-row:last-child{border-bottom:none}
+.bd-name{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lookahead-title{font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--ink3);padding:9px 15px 7px;border-top:1px solid var(--rule);background:var(--surface);display:flex;align-items:center;gap:6px}
+.lookahead-grid{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--rule)}
+.month-cell{padding:7px 8px;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);text-align:center;background:#fff}
+.month-cell:last-child{border-right:none}
+.month-label{font-family:'DM Mono',monospace;font-size:9px;color:var(--ink3);margin-bottom:3px;text-transform:uppercase}
+.month-pickups{font-family:'DM Mono',monospace;font-size:15px;font-weight:500}
+.month-detail{font-family:'DM Mono',monospace;font-size:9px;color:var(--ink3);margin-top:2px}
+.drift-bar{height:3px;margin-top:4px;border-radius:2px;background:var(--rule);overflow:hidden}
+.drift-fill{height:100%;border-radius:2px}
+.rec-card{border-radius:2px;overflow:hidden;animation:fadeSlide .3s ease both;margin-bottom:14px}
+.rec-card.wait{border:2px solid var(--green)}
+.rec-card.bridge{border:2px solid var(--amber)}
+.rec-card.fillflag{border:2px solid var(--blue)}
+.rec-card.exclude{border:2px solid var(--red)}
+.rec-header{padding:16px 18px;display:flex;align-items:center;gap:14px}
+.rec-card.wait .rec-header{background:rgba(42,110,74,.07)}
+.rec-card.bridge .rec-header{background:rgba(184,120,32,.07)}
+.rec-card.fillflag .rec-header{background:rgba(42,80,142,.07)}
+.rec-card.exclude .rec-header{background:rgba(184,48,48,.06)}
+.rec-icon{font-size:30px;line-height:1;flex-shrink:0}
+.rec-title{font-family:'Sora',sans-serif;font-size:17px;font-weight:700;letter-spacing:-.2px}
+.rec-card.wait .rec-title{color:var(--green)}
+.rec-card.bridge .rec-title{color:var(--amber)}
+.rec-card.fillflag .rec-title{color:var(--blue)}
+.rec-card.exclude .rec-title{color:var(--red)}
+.rec-subtitle{font-family:'DM Mono',monospace;font-size:10px;color:var(--ink3);margin-top:3px}
+.rec-body{padding:14px 18px;background:var(--surface);border-top:1px solid var(--rule)}
+.rec-steps{list-style:none}
+.rec-steps li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;line-height:1.55;align-items:flex-start}
+.rec-steps li:last-child{border-bottom:none}
+.step-num{font-family:'DM Mono',monospace;font-size:10px;font-weight:500;background:var(--ink);color:var(--bg);width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.rec-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--rule);border-top:1px solid var(--rule)}
+.rec-metric{background:#fff;padding:10px 14px;text-align:center}
+.rec-metric-val{font-family:'DM Mono',monospace;font-size:17px;font-weight:500}
+.rec-metric-lbl{font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--ink3);margin-top:2px}
+.info-box{background:rgba(42,80,142,.06);border:1px solid rgba(42,80,142,.18);border-radius:2px;padding:10px 13px;font-family:'DM Mono',monospace;font-size:11px;color:var(--blue);line-height:1.6;margin-top:12px}
+.warn-box{background:rgba(184,48,48,.05);border:1px solid rgba(184,48,48,.2);border-radius:2px;padding:10px 13px;font-family:'DM Mono',monospace;font-size:11px;color:var(--red);line-height:1.6;margin-top:12px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;padding:11px 15px;background:var(--bg);border-top:1px solid var(--rule)}
+.legend-item{display:flex;align-items:center;gap:6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--ink3)}
+footer{border-top:1px solid var(--rule);background:var(--bg);padding:14px 40px;font-family:'DM Mono',monospace;font-size:10px;color:var(--ink3);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.hint-text{font-family:'DM Mono',monospace;font-size:10px;color:var(--ink3)}
+.results-panel .panel-body{padding:12px}
+.gap-top{margin-top:16px}
+.footnote{font-family:'DM Mono',monospace;font-size:9px;color:var(--ink3);line-height:1.8;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-top">
+    <div>
+      <div class="logo-mark">Med<span>Sync</span></div>
+      <div class="logo-sub">Medication Synchronization Optimizer</div>
+    </div>
+    <div class="header-note">All dispensing standardized to 28-day supply<br>Decision support only — clinical judgment required</div>
+  </div>
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('sync',this)">⟳ &nbsp;Initial Sync Setup</button>
+    <button class="tab-btn" onclick="switchTab('newrx',this)">＋ &nbsp;New Rx to Active Sync</button>
+  </div>
+</header>
+<main>
+<!-- TAB 1 -->
+<div class="tab-content active" id="tab-sync">
+  <div class="two-pane">
+    <div>
+      <div class="panel">
+        <div class="panel-head"><h2>Settings</h2></div>
+        <div class="panel-body">
+          <div class="two-col">
+            <div class="field"><label>Today's Date</label><input type="date" id="today"/></div>
+            <div class="field"><label>Preferred Pickup Day</label>
+              <select id="prefDay"><option value="">No preference</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select>
+            </div>
+          </div>
+          <div class="two-col">
+            <div class="field"><label>Early Fill Tolerance</label>
+              <select id="earlyTol"><option value="3">3 days early</option><option value="7" selected>7 days early</option><option value="10">10 days early</option><option value="14">14 days early</option></select>
+            </div>
+            <div class="field"><label>Lookahead Period</label>
+              <select id="lookahead"><option value="3">3 months</option><option value="6" selected>6 months</option><option value="12">12 months</option></select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel gap-top">
+        <div class="panel-head">
+          <h2>Medication List</h2>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="hint-text" id="rxCount">0 medications</span>
+            <button class="btn-reset" onclick="resetSync()">↺ New Patient</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="rx-table-head"><span>Drug Name</span><span>Rx Supply*</span><span>Last Refill</span><span></span></div>
+          <div class="rx-scroll" id="rxList"></div>
+          <button class="btn-add-rx" onclick="addRx()">+ Add medication</button>
+          <div class="footnote">
+            * Rx Supply = prescriber's original order (28/30/60/84/90-day).<br>
+            Last Refill = most recent dispense date from pharmacy system.<br>
+            Next refill = Last Refill + Rx Supply − 5 days (buffer to avoid missed doses).<br>
+            All dispensing converted to 28-day fills at sync date; extra pills issued as refills.
+          </div>
+          <button class="btn-calculate" onclick="calculate()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+            Calculate Sync Options
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="results-panel panel">
+      <div class="panel-head"><h2>Sync Options</h2><span class="hint-text" id="resultsHint"></span></div>
+      <div class="panel-body" id="results">
+        <div class="empty-state"><span class="empty-icon">◷</span>Enter medications and press Calculate<br>to see ranked sync date options</div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- TAB 2 -->
+<div class="tab-content" id="tab-newrx">
+  <div class="two-pane">
+    <div>
+      <div class="panel">
+        <div class="panel-head"><h2>Active Sync Info</h2></div>
+        <div class="panel-body">
+          <div class="two-col">
+            <div class="field"><label>Today's Date</label><input type="date" id="nr-today"/></div>
+            <div class="field"><label>Patient's Next Sync Date</label><input type="date" id="nr-syncdate"/></div>
+          </div>
+          <div class="two-col">
+            <div class="field"><label>Early Fill Tolerance</label>
+              <select id="nr-earlyTol"><option value="3">3 days early</option><option value="7" selected>7 days early</option><option value="10">10 days early</option><option value="14">14 days early</option></select>
+            </div>
+            <div class="field"><label>Wait Threshold</label>
+              <select id="nr-waitThresh"><option value="5">≤ 5 days — wait</option><option value="7" selected>≤ 7 days — wait</option><option value="10">≤ 10 days — wait</option></select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel gap-top">
+        <div class="panel-head">
+          <h2>New Prescriptions</h2>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="hint-text" id="nrCount">0 medications</span>
+            <button class="btn-reset" onclick="resetNewRx()">↺ New Patient</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="rx-table-head"><span>Drug Name</span><span>Rx Supply*</span><span>Fill Date</span><span></span></div>
+          <div class="rx-scroll" id="nrList"></div>
+          <button class="btn-add-rx" onclick="addNrRx()">+ Add medication</button>
+          <div class="footnote">
+            * Rx Supply = prescriber's original order (28/30/60/84/90-day).<br>
+            Fill Date = date each new Rx is being processed (usually today).<br>
+            Next fill = Fill Date + Rx Supply − 5 days per medication.
+          </div>
+          <button class="btn-calculate" onclick="calcNewRx()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+            Get Recommendations
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="results-panel panel">
+      <div class="panel-head"><h2>New Rx Recommendations</h2><span class="hint-text" id="nr-hint"></span></div>
+      <div class="panel-body" id="nr-results">
+        <div class="empty-state"><span class="empty-icon">＋</span>Enter the patient's sync date and<br>new prescriptions to get recommendations</div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+<footer>
+  <span>MedSync v3 · 28-Day Standardized Dispensing Model</span>
+  <span>For decision support use only. Verify all fills against payor guidelines and state board regulations.</span>
+</footer>
+<script>
+let rxId=0,nrId=0;
+function addDays(d,n){const r=new Date(d);r.setDate(r.getDate()+n);return r}
+function diffDays(a,b){return Math.round((a-b)/86400000)}
+function fmtShort(d){return d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}
+function fmtFull(d){return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})}
+function fmtMonYr(d){return d.toLocaleDateString('en-US',{month:'short',year:'2-digit'})}
+function getDate(id){return new Date(document.getElementById(id).value+'T00:00:00')}
+function daysFromNow(n){return addDays(new Date(),n).toISOString().split('T')[0]}
+function todayIso(){return new Date().toISOString().split('T')[0]}
+
+function switchTab(name,btn){
+  document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(e=>e.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// Init
+document.getElementById('today').value=todayIso();
+[
+  {name:'Lisinopril 10mg',supply:90,lastRefill:daysFromNow(-16)},
+  {name:'Metoprolol succ. 50mg',supply:90,lastRefill:daysFromNow(-23)},
+  {name:'Atorvastatin 40mg',supply:90,lastRefill:daysFromNow(-6)},
+  {name:'Metformin 1000mg',supply:30,lastRefill:daysFromNow(-20)},
+  {name:'Furosemide 40mg',supply:30,lastRefill:daysFromNow(-14)},
+  {name:'Spironolactone 25mg',supply:30,lastRefill:daysFromNow(-25)},
+  {name:'Jardiance 10mg',supply:30,lastRefill:daysFromNow(-9)},
+  {name:'Lorazepam 0.5mg',supply:'ctrl',lastRefill:daysFromNow(-18)},
+].forEach(s=>addRx(s));
+
+function supplyOpts(v){
+  return ['28','30','60','84','90'].map(n=>`<option value="${n}" ${v==n?'selected':''}>${n}-day</option>`).join('')+
+    `<option value="ctrl" ${v=='ctrl'?'selected':''}>Controlled</option>`;
+}
+
+function addRx(data={}){
+  rxId++;const id=rxId;
+  const el=document.createElement('div');el.className='rx-row';el.id=`rx-${id}`;
+  el.innerHTML=`<input type="text" placeholder="Drug name" value="${data.name||''}" id="n-${id}"/>
+    <select id="s-${id}">${supplyOpts(data.supply||30)}</select>
+    <input type="date" id="r-${id}" value="${data.lastRefill||todayIso()}"/>
+    <button class="btn-remove" onclick="removeRx(${id})">×</button>`;
+  document.getElementById('rxList').appendChild(el);updateCount();
+}
+function removeRx(id){const e=document.getElementById(`rx-${id}`);if(e){e.remove();updateCount()}}
+function updateCount(){const n=document.querySelectorAll('[id^="rx-"]').length;document.getElementById('rxCount').textContent=`${n} medication${n!==1?'s':''}`}
+
+function getRxList(){
+  return Array.from(document.querySelectorAll('[id^="rx-"]')).map(row=>{
+    const id=row.id.replace('rx-','');
+    const name=document.getElementById(`n-${id}`)?.value?.trim();
+    const supply=document.getElementById(`s-${id}`)?.value;
+    const refStr=document.getElementById(`r-${id}`)?.value;
+    if(!name||!supply||!refStr)return null;
+    const lastRefill=new Date(refStr+'T00:00:00');
+    const supplyDays=supply==='ctrl'?28:parseInt(supply);
+    return{id,name,supply:supply==='ctrl'?'ctrl':supplyDays,isControlled:supply==='ctrl',lastRefill,nextRefill:addDays(lastRefill,supplyDays-5)};
+  }).filter(Boolean);
+}
+
+function calcFillAction(rx,syncDate,earlyTol){
+  const d=diffDays(syncDate,rx.nextRefill);
+  if(Math.abs(d)<=2)return{action:'sync',days:0,needsOverride:false};
+  if(d>=0)return{action:'early',days:d,needsOverride:d>earlyTol};
+  return{action:'bridge',days:Math.abs(d),needsOverride:false};
+}
+
+function scoreCandidate(syncDate,rxList,earlyTol){
+  let overrides=0,bridges=0,bridgeDays=0,manuals=0;const details=[];
+  rxList.forEach(rx=>{
+    if(rx.isControlled){details.push({...rx,action:'manual',days:0,needsOverride:false});manuals++;return}
+    const r=calcFillAction(rx,syncDate,earlyTol);
+    if(r.needsOverride)overrides++;
+    if(r.action==='bridge'){bridges++;bridgeDays+=r.days}
+    if(r.action==='manual')manuals++;
+    details.push({...rx,...r});
+  });
+  return{score:(overrides*20)+(bridgeDays*.8)+(manuals*25)+(bridges*2),overrides,bridges,bridgeDays,manuals,details};
+}
+
+function computeLookahead(syncDate,rxList,months){
+  const nc=rxList.filter(r=>!r.isControlled);const res=[];
+  for(let m=0;m<months;m++){
+    const wS=addDays(syncDate,m*28),wE=addDays(syncDate,(m+1)*28-1);
+    const pd=new Set();
+    nc.forEach(rx=>{
+      let d=new Date(syncDate);
+      while(d<wS)d=addDays(d,28);
+      while(d<=wE){if(d>=wS)pd.add(d.toISOString().split('T')[0]);d=addDays(d,28)}
+    });
+    const arr=Array.from(pd).sort();
+    res.push({label:fmtMonYr(wS),pickups:arr.length,dates:arr.map(s=>fmtShort(new Date(s+'T00:00:00')))});
+  }
+  return res;
+}
+
+function calculate(){
+  const rxList=getRxList();
+  if(!rxList.length){showError('results','Add at least one medication.');return}
+  const t=getDate('today');
+  const earlyTol=parseInt(document.getElementById('earlyTol').value);
+  const prefDay=parseInt(document.getElementById('prefDay').value)||null;
+  const months=parseInt(document.getElementById('lookahead').value);
+  const nc=rxList.filter(r=>!r.isControlled);
+  const cs=new Set();
+  nc.forEach(rx=>{for(let d=-10;d<=10;d++){const c=addDays(rx.nextRefill,d);if(c>=t)cs.add(c.toISOString().split('T')[0])}});
+  let scored=Array.from(cs).map(ds=>{const sd=new Date(ds+'T00:00:00');return{dateStr:ds,syncDate:sd,...scoreCandidate(sd,rxList,earlyTol)}}).sort((a,b)=>a.score-b.score);
+  let top;
+  if(prefDay){
+    const jd=prefDay%7;
+    const pref=scored.filter(o=>o.syncDate.getDay()===jd).slice(0,3);
+    const other=scored.filter(o=>o.syncDate.getDay()!==jd).slice(0,2);
+    top=pref.length?[...pref,...other].slice(0,4):scored.slice(0,3);
+  }else top=scored.slice(0,3);
+  top.forEach(opt=>{opt.lookahead=computeLookahead(opt.syncDate,rxList,months)});
+  renderSync(top,rxList);
+}
+
+function renderSync(options,rxList){
+  const ctrl=rxList.filter(r=>r.isControlled);
+  document.getElementById('resultsHint').textContent=`${options.length} options ranked`;
+  let html='';
+  options.forEach((opt,i)=>{
+    const isBest=i===0,da=diffDays(opt.syncDate,getDate('today'));
+    const dn=opt.syncDate.toLocaleDateString('en-US',{weekday:'long'});
+    const ds=opt.syncDate.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+    const oc=opt.overrides===0?'c-green':opt.overrides<=1?'c-amber':'c-red';
+    const rxR=opt.details.map(rx=>{
+      const tc={sync:'tag-sync',early:'tag-early',bridge:'tag-bridge',manual:'tag-manual tag-ctrl'}[rx.action];
+      const tl={sync:'On sync',early:`Fill ${rx.days}d early`,bridge:`Bridge ${rx.days}d`,manual:'Manual (Ctrl)'}[rx.action];
+      return`<div class="bd-row"><span class="bd-name">${rx.name}</span><span class="tag ${rx.isControlled?'tag-ctrl':''}">${rx.supply==='ctrl'?'CTRL':rx.supply+'-day'}</span><span class="tag ${tc}">${tl}</span>${rx.needsOverride?'<span class="ovr-flag">⚠ override</span>':'<span></span>'}</div>`;
+    }).join('');
+    const la=opt.lookahead,maxPU=Math.max(...la.map(m=>m.pickups));
+    const avg=(la.reduce((a,b)=>a+b.pickups,0)/la.length).toFixed(1);
+    const laG=la.map(m=>{
+      const pct=maxPU>0?Math.round((m.pickups/maxPU)*100):0;
+      const fc=m.pickups===1?'var(--green)':m.pickups<=2?'var(--amber)':'var(--red)';
+      return`<div class="month-cell" title="Pickups: ${m.dates.join(', ')||'—'}"><div class="month-label">${m.label}</div><div class="month-pickups" style="color:${fc}">${m.pickups}</div><div class="month-detail">pickup${m.pickups!==1?'s':''}</div><div class="drift-bar"><div class="drift-fill" style="width:${pct}%;background:${fc}"></div></div></div>`;
+    }).join('');
+    html+=`<div class="sync-card ${isBest?'best':''}" style="animation-delay:${i*.07}s">
+      <div class="card-header"><div><div class="card-date">${dn}, ${ds}</div><div class="card-meta">in ${da} day${da!==1?'s':''} &nbsp;·&nbsp; avg ${avg} pickup${avg!=='1.0'?'s':''}/month over ${la.length}mo</div></div>${isBest?'<span class="best-badge">Best Option</span>':''}</div>
+      <div class="card-stats">
+        <div class="stat-cell"><div class="stat-val ${oc}">${opt.overrides}</div><div class="stat-lbl">Overrides</div></div>
+        <div class="stat-cell"><div class="stat-val ${opt.bridges===0?'c-green':'c-amber'}">${opt.bridges}</div><div class="stat-lbl">Bridge Fills</div></div>
+        <div class="stat-cell"><div class="stat-val ${opt.bridgeDays>0?'c-amber':'c-green'}">${opt.bridgeDays}</div><div class="stat-lbl">Bridge Days</div></div>
+        <div class="stat-cell"><div class="stat-val ${opt.manuals===0?'c-green':'c-red'}">${opt.manuals}</div><div class="stat-lbl">Manual Rx</div></div>
+      </div>
+      <div class="rx-breakdown"><div class="breakdown-title">Per-Medication Action Plan</div>${rxR}</div>
+      <div class="lookahead-title"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${la.length}-Month Pickup Forecast (28-day cycles)</div>
+      <div class="lookahead-grid">${laG}</div>
+    </div>`;
+  });
+  if(ctrl.length)html+=`<div class="warn-box">⚠ ${ctrl.length} controlled substance${ctrl.length>1?'s':''} excluded from sync optimization — manage per DEA regulations and state board rules.</div>`;
+  html+=`<div class="legend"><div class="legend-item"><span class="tag tag-sync">On sync</span> Refill naturally on sync date</div><div class="legend-item"><span class="tag tag-early">Early fill</span> Fill pulled within tolerance</div><div class="legend-item"><span class="tag tag-bridge">Bridge</span> Partial fill to reach sync date</div><div class="legend-item"><span class="tag tag-manual">Manual</span> Staff review required</div></div>`;
+  document.getElementById('results').innerHTML=html;
+}
+
+// TAB 2
+document.getElementById('nr-today').value=todayIso();
+document.getElementById('nr-syncdate').value=daysFromNow(14);
+addNrRx();
+
+function addNrRx(data={}){
+  nrId++;const id=nrId;
+  const el=document.createElement('div');el.className='rx-row';el.id=`nr-${id}`;
+  el.innerHTML=`<input type="text" placeholder="Drug name" value="${data.name||''}" id="nr-n-${id}"/>
+    <select id="nr-s-${id}">${supplyOpts(data.supply||30)}</select>
+    <input type="date" id="nr-f-${id}" value="${data.fillDate||todayIso()}"/>
+    <button class="btn-remove" onclick="removeNrRx(${id})">×</button>`;
+  document.getElementById('nrList').appendChild(el);updateNrCount();
+}
+function removeNrRx(id){const e=document.getElementById(`nr-${id}`);if(e){e.remove();updateNrCount()}}
+function updateNrCount(){const rows=document.querySelectorAll('#nrList .rx-row').length;document.getElementById('nrCount').textContent=`${rows} medication${rows!==1?'s':''}`}
+
+function getNrList(){
+  return Array.from(document.querySelectorAll('#nrList .rx-row')).map(row=>{
+    const id=row.id.replace('nr-','');
+    const name=document.getElementById(`nr-n-${id}`)?.value?.trim();
+    const supply=document.getElementById(`nr-s-${id}`)?.value;
+    const fillStr=document.getElementById(`nr-f-${id}`)?.value;
+    if(!name||!supply||!fillStr)return null;
+    return{id,name,supply:supply==='ctrl'?'ctrl':parseInt(supply),isControlled:supply==='ctrl',fillDate:new Date(fillStr+'T00:00:00')};
+  }).filter(Boolean);
+}
+
+function decideRec(rx,syncDate,t,earlyTol,waitThresh){
+  if(rx.isControlled)return{rec:'exclude'};
+  const supplyDays=parseInt(rx.supply);
+  const daysUntilSync=diffDays(syncDate,t);
+  const nextFillIfFilled=addDays(rx.fillDate,supplyDays-5);
+  const driftDays=diffDays(nextFillIfFilled,syncDate);
+  const absDrift=Math.abs(driftDays);
+  let rec;
+  if(daysUntilSync<=waitThresh)rec='wait';
+  else if(daysUntilSync<=supplyDays&&absDrift>earlyTol)rec='bridge';
+  else rec='fillflag';
+  return{rec,daysUntilSync,nextFillIfFilled,driftDays,absDrift};
+}
+
+function calcNewRx(){
+  const syncDateStr=document.getElementById('nr-syncdate').value;
+  if(!syncDateStr){showError('nr-results',"Enter the patient's next sync date.");return}
+  const t=getDate('nr-today'),syncDate=new Date(syncDateStr+'T00:00:00');
+  const earlyTol=parseInt(document.getElementById('nr-earlyTol').value);
+  const waitThresh=parseInt(document.getElementById('nr-waitThresh').value);
+  const nrList=getNrList();
+  if(!nrList.length){showError('nr-results','Add at least one new medication.');return}
+  if(diffDays(syncDate,t)<0){showError('nr-results',"Sync date is in the past. Update and try again.");return}
+  const results=nrList.map(rx=>({rx,...decideRec(rx,syncDate,t,earlyTol,waitThresh)}));
+  renderAllNewRx(results,syncDate,t,earlyTol,waitThresh);
+}
+
+function renderAllNewRx(results,syncDate,t,earlyTol,waitThresh){
+  const counts={wait:0,bridge:0,fillflag:0,exclude:0};
+  results.forEach(r=>counts[r.rec]++);
+  const sp=[
+    counts.wait?`<span class="tag tag-sync">${counts.wait} wait</span>`:'',
+    counts.bridge?`<span class="tag tag-bridge">${counts.bridge} bridge</span>`:'',
+    counts.fillflag?`<span class="tag tag-early">${counts.fillflag} fill+flag</span>`:'',
+    counts.exclude?`<span class="tag tag-ctrl">${counts.exclude} exclude</span>`:'',
+  ].filter(Boolean).join(' ');
+  document.getElementById('nr-hint').textContent=`${results.length} medication${results.length!==1?'s':''} assessed`;
+  let html='';
+  if(results.length>1)html+=`<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border:1px solid var(--rule);border-radius:2px;margin-bottom:14px;flex-wrap:wrap;"><span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--ink3);text-transform:uppercase;letter-spacing:1px;flex-shrink:0;">Summary</span>${sp}</div>`;
+  results.forEach((r,i)=>{html+=buildRecCard(r.rec,r.rx,syncDate,r.daysUntilSync,r.nextFillIfFilled,r.driftDays,r.absDrift,waitThresh,i)});
+  if(counts.exclude>0)html+=`<div class="warn-box">Schedules II–V: fill timing is governed by DEA regulations and your state board. Never alter fill dates for sync purposes.</div>`;
+  document.getElementById('nr-results').innerHTML=html;
+}
+
+function buildRecCard(rec,rx,syncDate,daysUntilSync,nextFillIfFilled,driftDays,absDrift,waitThresh,idx){
+  const nxt=addDays(syncDate,28),delay=`animation-delay:${idx*.07}s`;
+  if(rec==='exclude')return`<div class="rec-card exclude" style="${delay}"><div class="rec-header"><div class="rec-icon">🚫</div><div><div class="rec-title">Exclude from Sync</div><div class="rec-subtitle">${rx.name} · Controlled substance — separate workflow required</div></div></div><div class="rec-body"><ul class="rec-steps"><li><span class="step-num">1</span><span>Dispense per your normal controlled substance workflow. Do <strong>not</strong> adjust timing to match the sync date.</span></li><li><span class="step-num">2</span><span>DEA regulations and state board rules govern fill timing — bridge or early fills are not permitted to satisfy a sync schedule.</span></li><li><span class="step-num">3</span><span>Document that this Rx is <strong>excluded from sync</strong> with an independent refill cadence.</span></li><li><span class="step-num">4</span><span>Counsel patient that this medication requires a separate pickup.</span></li></ul></div><div class="rec-metrics"><div class="rec-metric"><div class="rec-metric-val c-red">Excluded</div><div class="rec-metric-lbl">Sync Status</div></div><div class="rec-metric"><div class="rec-metric-val" style="color:var(--ink3)">—</div><div class="rec-metric-lbl">Bridge Fill</div></div><div class="rec-metric"><div class="rec-metric-val" style="color:var(--ink3)">—</div><div class="rec-metric-lbl">Drift Days</div></div></div></div>`;
+  if(rec==='wait')return`<div class="rec-card wait" style="${delay}"><div class="rec-header"><div class="rec-icon">⏳</div><div><div class="rec-title">Wait — Fill at Next Sync Pickup</div><div class="rec-subtitle">${rx.name} · ${rx.supply}-day Rx · Sync in ${daysUntilSync} day${daysUntilSync!==1?'s':''}</div></div></div><div class="rec-body"><ul class="rec-steps"><li><span class="step-num">1</span><span>Hold this Rx — sync pickup is only <strong>${daysUntilSync} day${daysUntilSync!==1?'s':''} away</strong>, within the ${waitThresh}-day wait threshold.</span></li><li><span class="step-num">2</span><span>Dispense the first 28-day fill on <strong>${fmtFull(syncDate)}</strong> as part of the regular sync pickup.</span></li><li><span class="step-num">3</span><span>Rx lands on sync from day one — <strong>no bridge fill, no override, no drift</strong>.</span></li><li><span class="step-num">4</span><span>If high-acuity (anticoagulant, insulin, antiarrhythmic), notify prescriber of the gap and confirm clinically acceptable.</span></li></ul></div><div class="rec-metrics"><div class="rec-metric"><div class="rec-metric-val c-green">On Sync</div><div class="rec-metric-lbl">From Day One</div></div><div class="rec-metric"><div class="rec-metric-val c-green">None</div><div class="rec-metric-lbl">Bridge Fill</div></div><div class="rec-metric"><div class="rec-metric-val c-green">${daysUntilSync}d</div><div class="rec-metric-lbl">Days to Wait</div></div></div></div>`;
+  if(rec==='bridge'){const bd=daysUntilSync;return`<div class="rec-card bridge" style="${delay}"><div class="rec-header"><div class="rec-icon">🌉</div><div><div class="rec-title">Bridge Fill — Land on Sync</div><div class="rec-subtitle">${rx.name} · ${rx.supply}-day Rx · ${bd}-day bridge fill today, then 28-day cycle</div></div></div><div class="rec-body"><ul class="rec-steps"><li><span class="step-num">1</span><span>Dispense a <strong>${bd}-day bridge fill today</strong> (${fmtShort(rx.fillDate)}) to carry the patient to their sync date.</span></li><li><span class="step-num">2</span><span>On <strong>${fmtFull(syncDate)}</strong>, dispense the first full 28-day fill alongside the sync pickup. Rx is now permanently on sync.</span></li><li><span class="step-num">3</span><span>New Rx with no fill history — early refill edits typically do not trigger. Confirm with your payor if volume is high.</span></li><li><span class="step-num">4</span><span>Counsel patient: two fills within ${bd+1} days — the ${bd}-day bridge today and the full 28-day fill at sync.</span></li></ul></div><div class="rec-metrics"><div class="rec-metric"><div class="rec-metric-val c-green">On Sync</div><div class="rec-metric-lbl">After Bridge</div></div><div class="rec-metric"><div class="rec-metric-val c-amber">${bd}d</div><div class="rec-metric-lbl">Bridge Fill</div></div><div class="rec-metric"><div class="rec-metric-val c-green">0d</div><div class="rec-metric-lbl">Drift After Sync</div></div></div></div>`}
+  const dd=driftDays>0?'after':'before';
+  return`<div class="rec-card fillflag" style="${delay}"><div class="rec-header"><div class="rec-icon">📋</div><div><div class="rec-title">Fill Today — Flag for Re-Sync</div><div class="rec-subtitle">${rx.name} · ${rx.supply}-day Rx · ${absDrift}d drift, absorb at ${fmtShort(nxt)}</div></div></div><div class="rec-body"><ul class="rec-steps"><li><span class="step-num">1</span><span>Dispense a full <strong>28-day fill today</strong> (${fmtShort(rx.fillDate)}). Next fill due <strong>${fmtFull(nextFillIfFilled)}</strong>.</span></li><li><span class="step-num">2</span><span>Next fill falls <strong>${absDrift} day${absDrift!==1?'s':''} ${dd}</strong> the sync date — one cycle out of sync.</span></li><li><span class="step-num">3</span><span>At the <strong>next sync cycle (${fmtFull(nxt)})</strong>, use an early fill or bridge to absorb the ${absDrift}-day drift.</span></li><li><span class="step-num">4</span><span>Flag the patient's profile with re-sync action needed at <strong>${fmtShort(nxt)}</strong> so the next tech sees it immediately.</span></li></ul></div><div class="rec-metrics"><div class="rec-metric"><div class="rec-metric-val c-amber">1 Cycle</div><div class="rec-metric-lbl">Out of Sync</div></div><div class="rec-metric"><div class="rec-metric-val c-amber">${absDrift}d</div><div class="rec-metric-lbl">Drift</div></div><div class="rec-metric"><div class="rec-metric-val c-blue">${fmtShort(nxt)}</div><div class="rec-metric-lbl">Re-Sync Target</div></div></div></div>`;
+}
+
+function showError(id,msg){document.getElementById(id).innerHTML=`<div class="empty-state" style="color:var(--red)">${msg}</div>`}
+
+function resetSync(){
+  if(!confirm('Clear all medications and results for a new patient?'))return;
+  document.getElementById('rxList').innerHTML='';
+  document.getElementById('results').innerHTML=`<div class="empty-state"><span class="empty-icon">◷</span>Enter medications and press Calculate<br>to see ranked sync date options</div>`;
+  document.getElementById('resultsHint').textContent='';
+  document.getElementById('prefDay').value='';
+  rxId=0;updateCount();addRx();
+}
+
+function resetNewRx(){
+  if(!confirm('Clear all medications and results for a new patient?'))return;
+  document.getElementById('nrList').innerHTML='';
+  document.getElementById('nr-results').innerHTML=`<div class="empty-state"><span class="empty-icon">＋</span>Enter the patient's sync date and<br>new prescriptions to get recommendations</div>`;
+  document.getElementById('nr-hint').textContent='';
+  document.getElementById('nr-syncdate').value='';
+  document.getElementById('nr-today').value=todayIso();
+  nrId=0;updateNrCount();addNrRx();
+}
+</script>
+</body>
+</html>
