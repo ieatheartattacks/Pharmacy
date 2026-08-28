@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Days Covered — PDC Calculator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Calculates Proportion of Days Covered (PDC) for medication adherence from fill dates, days' supply, and a measurement period, using the standard PQA/CMS overlap methodology.">
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<style>
+  :root {
+    --paper: #e8ebe2;
+    --card: #f8f9f3;
+    --card-2: #eef0e6;
+    --ink: #182420;
+    --ink-muted: #55655b;
+    --line: rgba(24, 36, 32, 0.14);
+    --line-soft: rgba(24, 36, 32, 0.08);
+    --accent: #46538f;
+    --accent-ink: #2d3766;
+    --accent-soft: rgba(70, 83, 143, 0.1);
+    --focus: #46538f;
+
+    --good: #2f7d5c;
+    --good-bg: #e0f0e6;
+    --good-ink: #1d5a40;
+    --warn: #a8722c;
+    --warn-bg: #f4e9d5;
+    --warn-ink: #7a5220;
+    --critical: #ac3d3d;
+    --critical-bg: #f5e0df;
+    --critical-ink: #7c2b2b;
+
+    --shadow: 0 1px 2px rgba(24,36,32,0.06), 0 8px 24px -12px rgba(24,36,32,0.18);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #101613;
+      --card: #171f1a;
+      --card-2: #1c251f;
+      --ink: #e7ece6;
+      --ink-muted: #96a89c;
+      --line: rgba(231, 236, 230, 0.14);
+      --line-soft: rgba(231, 236, 230, 0.08);
+      --accent: #97a5e6;
+      --accent-ink: #c3cbf2;
+      --accent-soft: rgba(151, 165, 230, 0.14);
+      --focus: #97a5e6;
+
+      --good: #63c497;
+      --good-bg: rgba(99, 196, 151, 0.14);
+      --good-ink: #8fdcb5;
+      --warn: #dba75f;
+      --warn-bg: rgba(219, 167, 95, 0.14);
+      --warn-ink: #eec38c;
+      --critical: #e28683;
+      --critical-bg: rgba(226, 134, 131, 0.14);
+      --critical-ink: #f0adaa;
+
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 12px 32px -16px rgba(0,0,0,0.5);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #101613;
+    --card: #171f1a;
+    --card-2: #1c251f;
+    --ink: #e7ece6;
+    --ink-muted: #96a89c;
+    --line: rgba(231, 236, 230, 0.14);
+    --line-soft: rgba(231, 236, 230, 0.08);
+    --accent: #97a5e6;
+    --accent-ink: #c3cbf2;
+    --accent-soft: rgba(151, 165, 230, 0.14);
+    --focus: #97a5e6;
+
+    --good: #63c497;
+    --good-bg: rgba(99, 196, 151, 0.14);
+    --good-ink: #8fdcb5;
+    --warn: #dba75f;
+    --warn-bg: rgba(219, 167, 95, 0.14);
+    --warn-ink: #eec38c;
+    --critical: #e28683;
+    --critical-bg: rgba(226, 134, 131, 0.14);
+    --critical-ink: #f0adaa;
+
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 12px 32px -16px rgba(0,0,0,0.5);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+    line-height: 1.5;
+    padding: 48px 20px 80px;
+  }
+
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  header.page {
+    margin-bottom: 32px;
+  }
+
+  .eyebrow {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--accent-ink);
+    font-weight: 500;
+  }
+
+  h1 {
+    font-family: "Fraunces", Georgia, serif;
+    font-weight: 600;
+    font-size: clamp(30px, 5vw, 40px);
+    margin: 6px 0 10px;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+
+  .dek {
+    color: var(--ink-muted);
+    max-width: 62ch;
+    font-size: 15.5px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 28px 28px 30px;
+    margin-bottom: 22px;
+  }
+
+  section + section.card { margin-top: 22px; }
+
+  .section-label {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .section-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .period-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    margin-bottom: 6px;
+  }
+
+  input[type="date"], input[type="number"], input[type="text"] {
+    width: 100%;
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 14.5px;
+    color: var(--ink);
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+
+  input:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+
+  .fills-table {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .fills-head {
+    display: grid;
+    grid-template-columns: 28px 1fr 130px 32px;
+    gap: 12px;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    padding: 0 2px;
+  }
+
+  .fill-row {
+    display: grid;
+    grid-template-columns: 28px 1fr 130px 32px;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .fill-index {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 13px;
+    color: var(--ink-muted);
+    text-align: center;
+  }
+
+  .remove-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--card-2);
+    color: var(--ink-muted);
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color .15s, color .15s;
+  }
+  .remove-btn:hover { border-color: var(--critical); color: var(--critical); }
+
+  .row-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  button.pill {
+    font-family: "IBM Plex Sans", sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--card-2);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  button.pill:hover { border-color: var(--accent); color: var(--accent-ink); }
+
+  button.pill.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fdfdfb;
+  }
+  button.pill.primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
+
+  .ghost-note {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    margin-top: 4px;
+  }
+
+  /* Results */
+  .result-top {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 26px;
+    align-items: center;
+  }
+
+  .pdc-figure {
+    text-align: center;
+    padding: 6px 10px;
+  }
+
+  .pdc-number {
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 52px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  .pdc-number .unit { font-size: 24px; opacity: .7; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 4px 10px 4px 8px;
+    border-radius: 999px;
+    font-weight: 500;
+  }
+  .badge .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .badge.good { background: var(--good-bg); color: var(--good-ink); }
+  .badge.good .dot { background: var(--good); }
+  .badge.critical { background: var(--critical-bg); color: var(--critical-ink); }
+  .badge.critical .dot { background: var(--critical); }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .stat {
+    background: var(--card-2);
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat .stat-label {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    margin-bottom: 5px;
+  }
+  .stat .stat-value {
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 19px;
+    font-weight: 600;
+  }
+
+  .timeline-wrap { margin-top: 22px; }
+
+  .timeline-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    margin-bottom: 6px;
+  }
+
+  .timeline-canvas-holder {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+
+  canvas#timeline {
+    display: block;
+    width: 100%;
+    height: 44px;
+  }
+
+  .tick {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    width: 2px;
+    background: var(--ink);
+    opacity: 0.55;
+    transform: translateX(-1px);
+    cursor: help;
+  }
+
+  .legend {
+    display: flex;
+    gap: 18px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--ink-muted);
+    flex-wrap: wrap;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  .method-note {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+  .method-note b { color: var(--ink); font-weight: 600; }
+
+  .breakdown {
+    margin-top: 18px;
+  }
+  table.detail {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.detail th {
+    text-align: left;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    font-weight: 500;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  table.detail td {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--line-soft);
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  table.detail tr:last-child td { border-bottom: none; }
+  .overflow-x { overflow-x: auto; }
+
+  .empty-state {
+    color: var(--ink-muted);
+    font-size: 14px;
+    padding: 8px 2px 2px;
+  }
+
+  .badge.small { padding: 2px 8px 2px 6px; font-size: 10.5px; }
+  .badge.small .dot { width: 6px; height: 6px; }
+
+  .log-add-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line-soft);
+    flex-wrap: wrap;
+  }
+
+  button.pill:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  button.pill:disabled:hover {
+    border-color: var(--line);
+    color: var(--ink);
+  }
+
+  .validation {
+    color: var(--critical-ink);
+    background: var(--critical-bg);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-top: 4px;
+  }
+
+  footer.credit {
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    margin-top: 30px;
+  }
+
+  @media (max-width: 560px) {
+    .period-row { grid-template-columns: 1fr; }
+    .result-top { grid-template-columns: 1fr; text-align: center; }
+    .stat-grid { grid-template-columns: 1fr 1fr; }
+    .fills-head { display: none; }
+    .fill-row { grid-template-columns: 1fr 100px 32px; }
+    .fill-index { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header class="page">
+    <div class="eyebrow">Medication adherence</div>
+    <h1>Days Covered</h1>
+    <p class="dek">Enter a patient's fill dates and days' supply against a measurement period to get their Proportion of Days Covered (PDC) — the PQA/CMS standard used in Star Ratings, with overlapping early fills absorbed rather than double‑counted.</p>
+  </header>
+
+  <section class="card">
+    <div class="section-label">Patient</div>
+    <div class="period-row">
+      <div>
+        <label for="mrn-input">MRN</label>
+        <input type="text" id="mrn-input" placeholder="e.g. 00012345" autocomplete="off">
+      </div>
+      <div>
+        <label for="med-input">Medication</label>
+        <input type="text" id="med-input" placeholder="e.g. atorvastatin 40mg" autocomplete="off">
+      </div>
+    </div>
+    <p class="ghost-note">Keep the MRN as you move between this patient's medications — each "Add to patient log" saves the current calculation under it.</p>
+  </section>
+
+  <section class="card">
+    <div class="section-label">Measurement period</div>
+    <div class="period-row">
+      <div>
+        <label for="period-start">Start date</label>
+        <input type="date" id="period-start">
+      </div>
+      <div>
+        <label for="period-end">End date</label>
+        <input type="date" id="period-end">
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="section-label">Fill history</div>
+    <div class="fills-head">
+      <span></span>
+      <span>Fill date</span>
+      <span>Days' supply</span>
+      <span></span>
+    </div>
+    <div class="fills-table" id="fills-table"></div>
+    <div class="row-actions">
+      <button class="pill" id="add-row" type="button">+ Add fill</button>
+      <button class="pill" id="clear-rows" type="button">Clear all</button>
+    </div>
+    <p class="ghost-note">Order doesn't matter — fills are sorted by date automatically. Leave a row blank to ignore it.</p>
+  </section>
+
+  <section class="card" id="results-card">
+    <div class="section-label">Result</div>
+    <div id="results-body"></div>
+    <div class="log-add-row">
+      <button class="pill primary" id="add-to-log" type="button">+ Add to patient log</button>
+      <span class="ghost-note">Logs this medication's PDC under the MRN above.</span>
+    </div>
+    <p class="validation" id="log-validation" style="display:none;"></p>
+  </section>
+
+  <section class="card" id="log-card">
+    <div class="section-label">Patient medication log</div>
+    <div class="overflow-x">
+      <table class="detail" id="log-table">
+        <thead>
+          <tr><th>MRN</th><th>Medication</th><th>PDC %</th><th>Status</th><th>Covered / period</th><th>Gap days</th><th></th></tr>
+        </thead>
+        <tbody id="log-tbody"></tbody>
+      </table>
+    </div>
+    <p class="empty-state" id="log-empty">No medications logged yet. Calculate a PDC above, then click "Add to patient log."</p>
+    <div class="row-actions">
+      <button class="pill primary" id="export-log" type="button">Export to Excel (.xlsx)</button>
+      <button class="pill" id="new-med" type="button">New medication, same MRN</button>
+      <button class="pill" id="clear-log" type="button">Clear log &amp; start next MRN</button>
+    </div>
+    <p class="ghost-note">Export writes a per-medication summary sheet plus a fill-by-fill detail sheet. "New medication" resets the fills and clears the medication name, keeping the MRN and period. "Clear log" resets the MRN, medication, and fills for the next patient — the measurement period is kept.</p>
+  </section>
+
+  <footer class="credit">PDC = distinct days with drug on hand within the period ÷ days in period. Standard adherence threshold: PDC ≥ 80%.</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function() {
+  const fillsTable = document.getElementById('fills-table');
+  const addRowBtn = document.getElementById('add-row');
+  const clearBtn = document.getElementById('clear-rows');
+  const periodStart = document.getElementById('period-start');
+  const periodEnd = document.getElementById('period-end');
+  const resultsBody = document.getElementById('results-body');
+  const mrnInput = document.getElementById('mrn-input');
+  const medInput = document.getElementById('med-input');
+  const addToLogBtn = document.getElementById('add-to-log');
+  const logValidation = document.getElementById('log-validation');
+  const logTbody = document.getElementById('log-tbody');
+  const logEmpty = document.getElementById('log-empty');
+  const logTableEl = document.getElementById('log-table');
+  const exportLogBtn = document.getElementById('export-log');
+  const newMedBtn = document.getElementById('new-med');
+  const clearLogBtn = document.getElementById('clear-log');
+
+  let lastValidResult = null;
+  let patientLog = [];
+
+  let rowSeq = 0;
+
+  function makeRow(dateVal, supplyVal) {
+    rowSeq += 1;
+    const row = document.createElement('div');
+    row.className = 'fill-row';
+    row.dataset.id = rowSeq;
+    row.innerHTML = `
+      <span class="fill-index"></span>
+      <input type="date" class="fill-date" value="${dateVal || ''}">
+      <input type="number" class="fill-supply" min="1" step="1" placeholder="days" value="${supplyVal || ''}">
+      <button type="button" class="remove-btn" title="Remove this fill">&times;</button>
+    `;
+    row.querySelector('.remove-btn').addEventListener('click', () => {
+      row.remove();
+      renumber();
+      recalculate();
+    });
+    row.querySelector('.fill-date').addEventListener('input', recalculate);
+    row.querySelector('.fill-supply').addEventListener('input', recalculate);
+    return row;
+  }
+
+  function renumber() {
+    [...fillsTable.children].forEach((row, i) => {
+      row.querySelector('.fill-index').textContent = i + 1;
+    });
+  }
+
+  function addRow(dateVal, supplyVal) {
+    fillsTable.appendChild(makeRow(dateVal, supplyVal));
+    renumber();
+  }
+
+  addRowBtn.addEventListener('click', () => { addRow(); recalculate(); });
+  clearBtn.addEventListener('click', () => {
+    fillsTable.innerHTML = '';
+    addRow(); addRow(); addRow();
+    recalculate();
+  });
+  periodStart.addEventListener('input', recalculate);
+  periodEnd.addEventListener('input', recalculate);
+
+  // ---- date helpers (all-UTC day arithmetic, no timezone drift) ----
+  function toDayNum(iso) {
+    if (!iso) return null;
+    const [y, m, d] = iso.split('-').map(Number);
+    if (!y || !m || !d) return null;
+    return Date.UTC(y, m - 1, d) / 86400000;
+  }
+  function dayNumToLabel(dayNum) {
+    const dt = new Date(dayNum * 86400000);
+    return dt.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  function isoFromDayNum(dayNum) {
+    const dt = new Date(dayNum * 86400000);
+    return dt.toISOString().slice(0, 10);
+  }
+  function toMMDDYYYY(iso) {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-');
+    return `${m}-${d}-${y}`;
+  }
+
+  function getToken(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function recalculate() {
+    const sIso = periodStart.value, eIso = periodEnd.value;
+    const startDay = toDayNum(sIso);
+    const endDay = toDayNum(eIso);
+
+    const rawFills = [...fillsTable.children].map(row => {
+      const dateIso = row.querySelector('.fill-date').value;
+      const supply = parseInt(row.querySelector('.fill-supply').value, 10);
+      return { dateIso, supply, dayNum: toDayNum(dateIso) };
+    }).filter(f => f.dayNum !== null && f.supply > 0);
+
+    if (startDay === null || endDay === null) {
+      resultsBody.innerHTML = `<p class="empty-state">Enter a measurement period start and end date to calculate PDC.</p>`;
+      lastValidResult = null;
+      return;
+    }
+    if (endDay < startDay) {
+      resultsBody.innerHTML = `<div class="validation">End date must be on or after the start date.</div>`;
+      lastValidResult = null;
+      return;
+    }
+    if (rawFills.length === 0) {
+      resultsBody.innerHTML = `<p class="empty-state">Add at least one fill (date + days' supply) to calculate PDC.</p>`;
+      lastValidResult = null;
+      return;
+    }
+
+    const periodLength = endDay - startDay + 1;
+    const covered = new Uint8Array(periodLength);
+    let rawSum = 0;
+
+    const fills = rawFills.slice().sort((a, b) => a.dayNum - b.dayNum);
+    const detailRows = [];
+
+    fills.forEach(f => {
+      const fillEndDay = f.dayNum + f.supply - 1;
+      const overlapStart = Math.max(f.dayNum, startDay);
+      const overlapEnd = Math.min(fillEndDay, endDay);
+      let inPeriodDays = 0;
+      if (overlapStart <= overlapEnd) {
+        inPeriodDays = overlapEnd - overlapStart + 1;
+        rawSum += inPeriodDays;
+        for (let d = overlapStart; d <= overlapEnd; d++) {
+          covered[d - startDay] = 1;
+        }
+      }
+      detailRows.push({
+        dateIso: f.dateIso,
+        supply: f.supply,
+        coversThrough: isoFromDayNum(fillEndDay),
+        inPeriodDays
+      });
+    });
+
+    let daysCovered = 0;
+    for (let i = 0; i < periodLength; i++) daysCovered += covered[i];
+    const gapDays = periodLength - daysCovered;
+    const pdc = (daysCovered / periodLength) * 100;
+    const adherent = pdc >= 80;
+    const overlapAbsorbed = Math.max(0, rawSum - daysCovered);
+
+    const result = {
+      startDay, endDay, periodLength, covered,
+      daysCovered, gapDays, pdc, adherent, overlapAbsorbed,
+      fills, detailRows
+    };
+    lastValidResult = result;
+    renderResults(result);
+  }
+
+  function renderResults(r) {
+    const badgeClass = r.adherent ? 'good' : 'critical';
+    const badgeText = r.adherent ? 'Adherent · PDC ≥ 80%' : 'Below 80% threshold';
+
+    resultsBody.innerHTML = `
+      <div class="result-top">
+        <div class="pdc-figure">
+          <div class="pdc-number">${r.pdc.toFixed(1)}<span class="unit">%</span></div>
+          <div class="badge ${badgeClass}"><span class="dot"></span>${badgeText}</div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat">
+            <div class="stat-label">Days covered</div>
+            <div class="stat-value">${r.daysCovered}</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Days in period</div>
+            <div class="stat-value">${r.periodLength}</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Gap days</div>
+            <div class="stat-value">${r.gapDays}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="timeline-wrap">
+        <div class="timeline-labels">
+          <span>${dayNumToLabel(r.startDay)}</span>
+          <span>${dayNumToLabel(r.endDay)}</span>
+        </div>
+        <div class="timeline-canvas-holder" id="tl-holder">
+          <canvas id="timeline"></canvas>
+        </div>
+        <div class="legend">
+          <span><i style="background:var(--good)"></i>covered</span>
+          <span><i style="background:var(--critical)"></i>gap</span>
+          <span><i style="background:var(--ink); opacity:.55; width:2px; border-radius:0;"></i>fill date</span>
+        </div>
+      </div>
+
+      <div class="method-note">
+        <b>${r.overlapAbsorbed}</b> day${r.overlapAbsorbed === 1 ? '' : 's'} of overlapping supply from early refills ${r.overlapAbsorbed === 1 ? 'was' : 'were'} absorbed rather than counted twice, per PQA/CMS methodology.
+      </div>
+
+      <div class="breakdown">
+        <div class="section-label" style="margin-bottom:10px;">Fill‑by‑fill breakdown</div>
+        <div class="overflow-x">
+          <table class="detail">
+            <thead>
+              <tr><th>Fill date</th><th>Days' supply</th><th>Covers through</th><th>Days counted in period</th></tr>
+            </thead>
+            <tbody>
+              ${r.detailRows.map(d => `
+                <tr>
+                  <td>${toMMDDYYYY(d.dateIso)}</td>
+                  <td>${d.supply}</td>
+                  <td>${toMMDDYYYY(d.coversThrough)}</td>
+                  <td>${d.inPeriodDays}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    drawTimeline(r);
+  }
+
+  function drawTimeline(r) {
+    const holder = document.getElementById('tl-holder');
+    const canvas = document.getElementById('timeline');
+    const dpr = window.devicePixelRatio || 1;
+    const cssWidth = holder.clientWidth;
+    const cssHeight = 44;
+    canvas.width = cssWidth * dpr;
+    canvas.height = cssHeight * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const good = getToken('--good') || '#2f7d5c';
+    const critical = getToken('--critical') || '#ac3d3d';
+
+    // run-length encode covered array into segments for efficient drawing
+    let segStart = 0;
+    let segVal = r.covered[0];
+    const segments = [];
+    for (let i = 1; i <= r.periodLength; i++) {
+      const v = i < r.periodLength ? r.covered[i] : null;
+      if (v !== segVal) {
+        segments.push({ start: segStart, end: i - 1, covered: segVal });
+        segStart = i;
+        segVal = v;
+      }
+    }
+    segments.forEach(seg => {
+      const x0 = (seg.start / r.periodLength) * cssWidth;
+      const x1 = ((seg.end + 1) / r.periodLength) * cssWidth;
+      ctx.fillStyle = seg.covered ? good : critical;
+      ctx.globalAlpha = seg.covered ? 1 : 0.55;
+      ctx.fillRect(x0, 0, Math.max(x1 - x0, 0.6), cssHeight);
+    });
+    ctx.globalAlpha = 1;
+
+    // tick marks for fill start dates
+    holder.querySelectorAll('.tick').forEach(t => t.remove());
+    r.fills.forEach(f => {
+      if (f.dayNum < r.startDay || f.dayNum > r.endDay) return;
+      const x = ((f.dayNum - r.startDay) / r.periodLength) * cssWidth;
+      const tick = document.createElement('div');
+      tick.className = 'tick';
+      tick.style.left = x + 'px';
+      tick.title = `Fill ${f.dateIso} · ${f.supply}d supply`;
+      holder.appendChild(tick);
+    });
+  }
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (fillsTable.children.length) recalculate();
+  });
+  window.addEventListener('resize', () => {
+    if (document.getElementById('timeline')) recalculate();
+  });
+
+  // ---- patient medication log ----
+  function renderLog() {
+    logTbody.innerHTML = patientLog.map((e, i) => `
+      <tr>
+        <td>${e.mrn}</td>
+        <td>${e.medication}</td>
+        <td>${e.pdc.toFixed(1)}%</td>
+        <td><span class="badge small ${e.adherent ? 'good' : 'critical'}"><span class="dot"></span>${e.adherent ? 'Adherent' : 'Below 80%'}</span></td>
+        <td>${e.daysCovered} / ${e.periodLength}</td>
+        <td>${e.gapDays}</td>
+        <td><button type="button" class="remove-btn" data-idx="${i}" title="Remove this entry">&times;</button></td>
+      </tr>
+    `).join('');
+    logTbody.querySelectorAll('.remove-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        patientLog.splice(Number(btn.dataset.idx), 1);
+        renderLog();
+      });
+    });
+    const hasEntries = patientLog.length > 0;
+    logEmpty.style.display = hasEntries ? 'none' : '';
+    logTableEl.style.display = hasEntries ? '' : 'none';
+    exportLogBtn.disabled = !hasEntries;
+  }
+
+  function showLogValidation(msg) {
+    logValidation.textContent = msg;
+    logValidation.style.display = '';
+  }
+
+  addToLogBtn.addEventListener('click', () => {
+    logValidation.style.display = 'none';
+    if (!lastValidResult) {
+      showLogValidation('Enter a valid measurement period and at least one fill above before adding to the log.');
+      return;
+    }
+    const mrn = mrnInput.value.trim();
+    const med = medInput.value.trim();
+    if (!mrn) {
+      showLogValidation('Enter an MRN before adding to the log.');
+      return;
+    }
+    if (!med) {
+      showLogValidation('Enter a medication name before adding to the log.');
+      return;
+    }
+    const r = lastValidResult;
+    patientLog.push({
+      mrn, medication: med,
+      periodStartLabel: toMMDDYYYY(isoFromDayNum(r.startDay)),
+      periodEndLabel: toMMDDYYYY(isoFromDayNum(r.endDay)),
+      periodLength: r.periodLength,
+      daysCovered: r.daysCovered,
+      gapDays: r.gapDays,
+      pdc: r.pdc,
+      adherent: r.adherent,
+      overlapAbsorbed: r.overlapAbsorbed,
+      fills: r.detailRows.map(d => ({
+        dateLabel: toMMDDYYYY(d.dateIso),
+        supply: d.supply,
+        coversThroughLabel: toMMDDYYYY(d.coversThrough),
+        inPeriodDays: d.inPeriodDays
+      }))
+    });
+    renderLog();
+    medInput.value = '';
+    medInput.focus();
+  });
+
+  newMedBtn.addEventListener('click', () => {
+    medInput.value = '';
+    fillsTable.innerHTML = '';
+    addRow(); addRow(); addRow();
+    recalculate();
+    medInput.focus();
+  });
+
+  clearLogBtn.addEventListener('click', () => {
+    patientLog = [];
+    renderLog();
+    mrnInput.value = '';
+    medInput.value = '';
+    fillsTable.innerHTML = '';
+    addRow(); addRow(); addRow();
+    recalculate();
+    mrnInput.focus();
+  });
+
+  exportLogBtn.addEventListener('click', () => {
+    if (!patientLog.length) return;
+    logValidation.style.display = 'none';
+    try {
+      const summaryRows = patientLog.map(e => ({
+        MRN: e.mrn,
+        Medication: e.medication,
+        'Period Start': e.periodStartLabel,
+        'Period End': e.periodEndLabel,
+        'Days in Period': e.periodLength,
+        'Days Covered': e.daysCovered,
+        'Gap Days': e.gapDays,
+        'PDC %': Number(e.pdc.toFixed(1)),
+        'Adherent (>=80%)': e.adherent ? 'Yes' : 'No',
+        'Overlap Days Absorbed': e.overlapAbsorbed,
+        'Fill Count': e.fills.length
+      }));
+      const detailRows = [];
+      patientLog.forEach(e => {
+        e.fills.forEach(f => detailRows.push({
+          MRN: e.mrn,
+          Medication: e.medication,
+          'Fill Date': f.dateLabel,
+          "Days' Supply": f.supply,
+          'Covers Through': f.coversThroughLabel,
+          'Days Counted in Period': f.inPeriodDays
+        }));
+      });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'PDC Summary');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailRows), 'Fill Detail');
+      const uniqueMrns = [...new Set(patientLog.map(e => e.mrn))];
+      const namePart = (uniqueMrns.length === 1 ? uniqueMrns[0] : 'multi-MRN').replace(/[^a-zA-Z0-9_-]/g, '');
+      const stamp = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `PDC_${namePart || 'log'}_${stamp}.xlsx`);
+    } catch (err) {
+      showLogValidation('Could not generate the Excel file in this browser. Please try again.');
+    }
+  });
+
+  // seed with a realistic example so the tool is legible on first load
+  const today = new Date();
+  const yr = today.getUTCFullYear();
+  periodStart.value = `${yr}-01-01`;
+  periodEnd.value = `${yr}-06-30`;
+  addRow(`${yr}-01-02`, 30);
+  addRow(`${yr}-02-04`, 30);
+  addRow(`${yr}-03-10`, 30);
+  addRow(`${yr}-04-25`, 30);
+  addRow(`${yr}-06-02`, 30);
+
+  recalculate();
+  renderLog();
+})();
+</script>
+</body>
+</html>
