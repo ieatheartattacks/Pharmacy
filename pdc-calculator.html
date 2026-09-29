@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <title>Days Covered — PDC Calculator</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Calculates Proportion of Days Covered (PDC) for medication adherence from fill dates, days' supply, and a measurement period, using the standard PQA/CMS overlap methodology.">
+<meta name="description" content="Calculates Proportion of Days Covered (PDC) for medication adherence from fill dates, days' supply, a measurement period, and hospital admissions, using the standard PQA/CMS overlap and inpatient-exclusion methodology.">
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 
@@ -225,6 +225,11 @@
     text-align: center;
   }
 
+  .fills-head.admission-head,
+  .fill-row.admission-row {
+    grid-template-columns: 1fr 1fr 32px;
+  }
+
   .remove-btn {
     width: 30px;
     height: 30px;
@@ -320,7 +325,7 @@
 
   .stat-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 14px;
   }
 
@@ -398,6 +403,7 @@
     color: var(--ink-muted);
   }
   .method-note b { color: var(--ink); font-weight: 600; }
+  .method-note p { margin: 4px 0; }
 
   .breakdown {
     margin-top: 18px;
@@ -481,7 +487,6 @@
 </style>
 </head>
 <body>
-
 <div class="wrap">
 
   <header class="page">
@@ -517,6 +522,21 @@
         <input type="date" id="period-end">
       </div>
     </div>
+  </section>
+
+  <section class="card">
+    <div class="section-label">Hospital admissions (optional)</div>
+    <div class="fills-head admission-head">
+      <span>Admission date</span>
+      <span>Discharge date</span>
+      <span></span>
+    </div>
+    <div class="fills-table" id="admissions-table"></div>
+    <div class="row-actions">
+      <button class="pill" id="add-admission" type="button">+ Add admission</button>
+      <button class="pill" id="clear-admissions" type="button">Clear admissions</button>
+    </div>
+    <p class="ghost-note">Days spent inpatient are excluded from the denominator — the patient is on hospital-supplied medication, not their home supply, during the stay.</p>
   </section>
 
   <section class="card">
@@ -561,10 +581,10 @@
       <button class="pill" id="new-med" type="button">New medication, same MRN</button>
       <button class="pill" id="clear-log" type="button">Clear log &amp; start next MRN</button>
     </div>
-    <p class="ghost-note">Export writes a per-medication summary sheet plus a fill-by-fill detail sheet. "New medication" resets the fills and clears the medication name, keeping the MRN and period. "Clear log" resets the MRN, medication, and fills for the next patient — the measurement period is kept.</p>
+    <p class="ghost-note">Export writes a per-medication summary sheet plus a fill-by-fill detail sheet. "New medication" resets the fills and clears the medication name, keeping the MRN and period. "Clear log" resets the MRN, medication, and fills for the next patient — the measurement period is kept. Downloads need this page open in a normal browser tab (e.g. its GitHub Pages link or a local file) rather than inside a chat preview.</p>
   </section>
 
-  <footer class="credit">PDC = distinct days with drug on hand within the period ÷ days in period. Standard adherence threshold: PDC ≥ 80%.</footer>
+  <footer class="credit">PDC = distinct days with drug on hand within the period (minus any inpatient days) ÷ days in period after that exclusion. Standard adherence threshold: PDC ≥ 80%.</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -586,6 +606,9 @@
   const exportLogBtn = document.getElementById('export-log');
   const newMedBtn = document.getElementById('new-med');
   const clearLogBtn = document.getElementById('clear-log');
+  const admissionsTable = document.getElementById('admissions-table');
+  const addAdmissionBtn = document.getElementById('add-admission');
+  const clearAdmissionsBtn = document.getElementById('clear-admissions');
 
   let lastValidResult = null;
   let patientLog = [];
@@ -633,6 +656,34 @@
   periodStart.addEventListener('input', recalculate);
   periodEnd.addEventListener('input', recalculate);
 
+  // ---- hospital admissions ----
+  function makeAdmissionRow(admitVal, dischargeVal) {
+    const row = document.createElement('div');
+    row.className = 'fill-row admission-row';
+    row.innerHTML = `
+      <input type="date" class="admit-date" value="${admitVal || ''}">
+      <input type="date" class="discharge-date" value="${dischargeVal || ''}">
+      <button type="button" class="remove-btn" title="Remove this admission">&times;</button>
+    `;
+    row.querySelector('.remove-btn').addEventListener('click', () => {
+      row.remove();
+      recalculate();
+    });
+    row.querySelector('.admit-date').addEventListener('input', recalculate);
+    row.querySelector('.discharge-date').addEventListener('input', recalculate);
+    return row;
+  }
+
+  function addAdmissionRow(admitVal, dischargeVal) {
+    admissionsTable.appendChild(makeAdmissionRow(admitVal, dischargeVal));
+  }
+
+  addAdmissionBtn.addEventListener('click', () => { addAdmissionRow(); recalculate(); });
+  clearAdmissionsBtn.addEventListener('click', () => {
+    admissionsTable.innerHTML = '';
+    recalculate();
+  });
+
   // ---- date helpers (all-UTC day arithmetic, no timezone drift) ----
   function toDayNum(iso) {
     if (!iso) return null;
@@ -669,6 +720,14 @@
       return { dateIso, supply, dayNum: toDayNum(dateIso) };
     }).filter(f => f.dayNum !== null && f.supply > 0);
 
+    const rawAdmissions = [...admissionsTable.children].map(row => {
+      const admitIso = row.querySelector('.admit-date').value;
+      const dischargeIso = row.querySelector('.discharge-date').value;
+      return { admitIso, dischargeIso, admitDay: toDayNum(admitIso), dischargeDay: toDayNum(dischargeIso) };
+    }).filter(a => a.admitDay !== null && a.dischargeDay !== null);
+
+    const invalidAdmission = rawAdmissions.some(a => a.dischargeDay < a.admitDay);
+
     if (startDay === null || endDay === null) {
       resultsBody.innerHTML = `<p class="empty-state">Enter a measurement period start and end date to calculate PDC.</p>`;
       lastValidResult = null;
@@ -676,6 +735,11 @@
     }
     if (endDay < startDay) {
       resultsBody.innerHTML = `<div class="validation">End date must be on or after the start date.</div>`;
+      lastValidResult = null;
+      return;
+    }
+    if (invalidAdmission) {
+      resultsBody.innerHTML = `<div class="validation">A discharge date is before its admission date — fix the admission rows to calculate PDC.</div>`;
       lastValidResult = null;
       return;
     }
@@ -687,7 +751,19 @@
 
     const periodLength = endDay - startDay + 1;
     const covered = new Uint8Array(periodLength);
+    const excluded = new Uint8Array(periodLength);
     let rawSum = 0;
+
+    const admissions = rawAdmissions.slice().sort((a, b) => a.admitDay - b.admitDay);
+    admissions.forEach(a => {
+      const overlapStart = Math.max(a.admitDay, startDay);
+      const overlapEnd = Math.min(a.dischargeDay, endDay);
+      if (overlapStart <= overlapEnd) {
+        for (let d = overlapStart; d <= overlapEnd; d++) {
+          excluded[d - startDay] = 1;
+        }
+      }
+    });
 
     const fills = rawFills.slice().sort((a, b) => a.dayNum - b.dayNum);
     const detailRows = [];
@@ -712,17 +788,39 @@
       });
     });
 
+    // status per day: 2 = excluded (inpatient), 1 = covered, 0 = gap. Excluded wins ties.
+    const status = new Uint8Array(periodLength);
+    let daysExcluded = 0;
     let daysCovered = 0;
-    for (let i = 0; i < periodLength; i++) daysCovered += covered[i];
-    const gapDays = periodLength - daysCovered;
-    const pdc = (daysCovered / periodLength) * 100;
+    for (let i = 0; i < periodLength; i++) {
+      if (excluded[i]) { status[i] = 2; daysExcluded++; }
+      else if (covered[i]) { status[i] = 1; daysCovered++; }
+      else { status[i] = 0; }
+    }
+
+    const effectivePeriodLength = periodLength - daysExcluded;
+
+    if (effectivePeriodLength <= 0) {
+      resultsBody.innerHTML = `<div class="validation">The hospital admission(s) span the entire measurement period — no days remain to calculate PDC.</div>`;
+      lastValidResult = null;
+      return;
+    }
+
+    const gapDays = effectivePeriodLength - daysCovered;
+    const pdc = (daysCovered / effectivePeriodLength) * 100;
     const adherent = pdc >= 80;
-    const overlapAbsorbed = Math.max(0, rawSum - daysCovered);
+
+    // days a fill would have covered, but that fall inside an excluded admission window —
+    // neither double-counted overlap nor gap, just excluded, so back them out of the
+    // overlap-absorbed count (which is about early refills, not hospital stays)
+    let coveredWithinExcluded = 0;
+    for (let i = 0; i < periodLength; i++) if (covered[i] && excluded[i]) coveredWithinExcluded++;
+    const overlapAbsorbed = Math.max(0, rawSum - daysCovered - coveredWithinExcluded);
 
     const result = {
-      startDay, endDay, periodLength, covered,
-      daysCovered, gapDays, pdc, adherent, overlapAbsorbed,
-      fills, detailRows
+      startDay, endDay, periodLength, effectivePeriodLength, status,
+      daysCovered, daysExcluded, gapDays, pdc, adherent, overlapAbsorbed,
+      fills, detailRows, admissions
     };
     lastValidResult = result;
     renderResults(result);
@@ -745,7 +843,11 @@
           </div>
           <div class="stat">
             <div class="stat-label">Days in period</div>
-            <div class="stat-value">${r.periodLength}</div>
+            <div class="stat-value">${r.effectivePeriodLength}</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Inpatient days excluded</div>
+            <div class="stat-value">${r.daysExcluded}</div>
           </div>
           <div class="stat">
             <div class="stat-label">Gap days</div>
@@ -765,13 +867,42 @@
         <div class="legend">
           <span><i style="background:var(--good)"></i>covered</span>
           <span><i style="background:var(--critical)"></i>gap</span>
+          <span><i style="background:var(--warn)"></i>inpatient (excluded)</span>
           <span><i style="background:var(--ink); opacity:.55; width:2px; border-radius:0;"></i>fill date</span>
         </div>
       </div>
 
       <div class="method-note">
-        <b>${r.overlapAbsorbed}</b> day${r.overlapAbsorbed === 1 ? '' : 's'} of overlapping supply from early refills ${r.overlapAbsorbed === 1 ? 'was' : 'were'} absorbed rather than counted twice, per PQA/CMS methodology.
+        <p><b>${r.periodLength}</b> raw days in the measurement period, minus <b>${r.daysExcluded}</b> inpatient day${r.daysExcluded === 1 ? '' : 's'}, gives a denominator of <b>${r.effectivePeriodLength}</b>.</p>
+        <p><b>${r.overlapAbsorbed}</b> day${r.overlapAbsorbed === 1 ? '' : 's'} of overlapping supply from early refills ${r.overlapAbsorbed === 1 ? 'was' : 'were'} absorbed rather than counted twice, per PQA/CMS methodology.</p>
       </div>
+
+      ${r.admissions.length ? `
+      <div class="breakdown">
+        <div class="section-label" style="margin-bottom:10px;">Admission breakdown</div>
+        <div class="overflow-x">
+          <table class="detail">
+            <thead>
+              <tr><th>Admission date</th><th>Discharge date</th><th>Days excluded</th></tr>
+            </thead>
+            <tbody>
+              ${r.admissions.map(a => {
+                const os = Math.max(a.admitDay, r.startDay);
+                const oe = Math.min(a.dischargeDay, r.endDay);
+                const days = os <= oe ? (oe - os + 1) : 0;
+                return `
+                <tr>
+                  <td>${toMMDDYYYY(a.admitIso)}</td>
+                  <td>${toMMDDYYYY(a.dischargeIso)}</td>
+                  <td>${days}</td>
+                </tr>
+              `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      ` : ''}
 
       <div class="breakdown">
         <div class="section-label" style="margin-bottom:10px;">Fill‑by‑fill breakdown</div>
@@ -811,15 +942,18 @@
 
     const good = getToken('--good') || '#2f7d5c';
     const critical = getToken('--critical') || '#ac3d3d';
+    const warn = getToken('--warn') || '#a8722c';
+    const colorFor = v => v === 2 ? warn : (v === 1 ? good : critical);
+    const alphaFor = v => v === 0 ? 0.55 : 1;
 
-    // run-length encode covered array into segments for efficient drawing
+    // run-length encode status array into segments for efficient drawing
     let segStart = 0;
-    let segVal = r.covered[0];
+    let segVal = r.status[0];
     const segments = [];
     for (let i = 1; i <= r.periodLength; i++) {
-      const v = i < r.periodLength ? r.covered[i] : null;
+      const v = i < r.periodLength ? r.status[i] : null;
       if (v !== segVal) {
-        segments.push({ start: segStart, end: i - 1, covered: segVal });
+        segments.push({ start: segStart, end: i - 1, value: segVal });
         segStart = i;
         segVal = v;
       }
@@ -827,9 +961,25 @@
     segments.forEach(seg => {
       const x0 = (seg.start / r.periodLength) * cssWidth;
       const x1 = ((seg.end + 1) / r.periodLength) * cssWidth;
-      ctx.fillStyle = seg.covered ? good : critical;
-      ctx.globalAlpha = seg.covered ? 1 : 0.55;
+      ctx.fillStyle = colorFor(seg.value);
+      ctx.globalAlpha = alphaFor(seg.value);
       ctx.fillRect(x0, 0, Math.max(x1 - x0, 0.6), cssHeight);
+      if (seg.value === 2) {
+        // hatch inpatient segments so they read distinctly even without color
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x0, 0, Math.max(x1 - x0, 0.6), cssHeight);
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+        ctx.lineWidth = 1;
+        for (let hx = x0 - cssHeight; hx < x1 + cssHeight; hx += 6) {
+          ctx.beginPath();
+          ctx.moveTo(hx, 0);
+          ctx.lineTo(hx + cssHeight, cssHeight);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     });
     ctx.globalAlpha = 1;
 
@@ -861,7 +1011,7 @@
         <td>${e.medication}</td>
         <td>${e.pdc.toFixed(1)}%</td>
         <td><span class="badge small ${e.adherent ? 'good' : 'critical'}"><span class="dot"></span>${e.adherent ? 'Adherent' : 'Below 80%'}</span></td>
-        <td>${e.daysCovered} / ${e.periodLength}</td>
+        <td>${e.daysCovered} / ${e.effectivePeriodLength}</td>
         <td>${e.gapDays}</td>
         <td><button type="button" class="remove-btn" data-idx="${i}" title="Remove this entry">&times;</button></td>
       </tr>
@@ -904,12 +1054,16 @@
       mrn, medication: med,
       periodStartLabel: toMMDDYYYY(isoFromDayNum(r.startDay)),
       periodEndLabel: toMMDDYYYY(isoFromDayNum(r.endDay)),
-      periodLength: r.periodLength,
+      rawPeriodLength: r.periodLength,
+      periodLength: r.effectivePeriodLength,
+      effectivePeriodLength: r.effectivePeriodLength,
+      daysExcluded: r.daysExcluded,
       daysCovered: r.daysCovered,
       gapDays: r.gapDays,
       pdc: r.pdc,
       adherent: r.adherent,
       overlapAbsorbed: r.overlapAbsorbed,
+      admissionCount: r.admissions.length,
       fills: r.detailRows.map(d => ({
         dateLabel: toMMDDYYYY(d.dateIso),
         supply: d.supply,
@@ -936,6 +1090,7 @@
     mrnInput.value = '';
     medInput.value = '';
     fillsTable.innerHTML = '';
+    admissionsTable.innerHTML = '';
     addRow(); addRow(); addRow();
     recalculate();
     mrnInput.focus();
@@ -950,13 +1105,16 @@
         Medication: e.medication,
         'Period Start': e.periodStartLabel,
         'Period End': e.periodEndLabel,
-        'Days in Period': e.periodLength,
+        'Raw Period Days': e.rawPeriodLength,
+        'Inpatient Days Excluded': e.daysExcluded,
+        'Days in Period': e.effectivePeriodLength,
         'Days Covered': e.daysCovered,
         'Gap Days': e.gapDays,
         'PDC %': Number(e.pdc.toFixed(1)),
         'Adherent (>=80%)': e.adherent ? 'Yes' : 'No',
         'Overlap Days Absorbed': e.overlapAbsorbed,
-        'Fill Count': e.fills.length
+        'Fill Count': e.fills.length,
+        'Admission Count': e.admissionCount
       }));
       const detailRows = [];
       patientLog.forEach(e => {
@@ -977,7 +1135,7 @@
       const stamp = new Date().toISOString().slice(0, 10);
       XLSX.writeFile(wb, `PDC_${namePart || 'log'}_${stamp}.xlsx`);
     } catch (err) {
-      showLogValidation('Could not generate the Excel file in this browser. Please try again.');
+      showLogValidation('Could not generate the Excel file here. Open this page in a normal browser tab (e.g. its GitHub Pages link or a local file) rather than inside a chat preview, then try exporting again.');
     }
   });
 
@@ -991,6 +1149,7 @@
   addRow(`${yr}-03-10`, 30);
   addRow(`${yr}-04-25`, 30);
   addRow(`${yr}-06-02`, 30);
+  addAdmissionRow();
 
   recalculate();
   renderLog();
