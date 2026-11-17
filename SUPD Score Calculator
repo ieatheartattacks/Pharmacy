@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUPD Star Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: setup card up front, then a sticky live-result bar over two columns (inputs left, results right). */
+:root {
+  --bg: #f4f6f5;
+  --surface: #ffffff;
+  --ink: #18282c;
+  --muted: #5a6b70;
+  --line: #d8dfdd;
+  --accent: #0e6b6b;
+  --accent-ink: #ffffff;
+  --soft: #eaf1f0;
+  --good: #1d7a45;
+  --warn: #8f5a00;
+  --bad: #b0372b;
+  --b1: #e3e9e8;
+  --b2: #bcd5d3;
+  --b3: #85b8b5;
+  --b4: #3f8f8c;
+  --b5: #0e6b6b;
+  --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101a1c; --surface: #172426; --ink: #e6eeee; --muted: #9bb0b3; --line: #2b3f42;
+    --accent: #5fc2bd; --accent-ink: #08201f; --soft: #1c2e30;
+    --good: #5bc489; --warn: #e0b04f; --bad: #f08a7e;
+    --b1: #22373a; --b2: #2d5558; --b3: #3b7a7a; --b4: #4fa5a2; --b5: #7fd3cd;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101a1c; --surface: #172426; --ink: #e6eeee; --muted: #9bb0b3; --line: #2b3f42;
+  --accent: #5fc2bd; --accent-ink: #08201f; --soft: #1c2e30;
+  --good: #5bc489; --warn: #e0b04f; --bad: #f08a7e;
+  --b1: #22373a; --b2: #2d5558; --b3: #3b7a7a; --b4: #4fa5a2; --b5: #7fd3cd;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; margin: 0 0 4px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 16px; margin: 0 0 4px; font-weight: 600; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0 0 20px; max-width: 65ch; }
+.hint { color: var(--muted); font-size: 13px; margin: 2px 0 12px; max-width: 65ch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.card + .card { margin-top: 14px; }
+
+label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+input[type="text"], input[type="number"], select {
+  width: 100%; font: inherit; font-family: var(--mono); font-size: 15px; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+}
+input[type="text"] { font-family: var(--font); }
+select { font-family: var(--font); }
+input:focus-visible, select:focus-visible, button:focus-visible, input[type="range"]:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.cuts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.cuts .unit { position: relative; }
+.cuts .unit span { position: absolute; right: 10px; top: 9px; color: var(--muted); font-family: var(--mono); pointer-events: none; }
+.cuts input { padding-right: 24px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+button { font: inherit; cursor: pointer; border-radius: 6px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border: 0; padding: 9px 16px; font-weight: 600; }
+button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); padding: 7px 12px; }
+button.link { background: none; border: 0; color: var(--accent); text-decoration: underline; padding: 6px 2px; }
+.err { color: var(--bad); font-size: 13px; min-height: 18px; margin: 8px 0 0; }
+
+.cutsbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; margin-bottom: 14px; }
+.cutsbar .chips { display: flex; flex-wrap: wrap; gap: 6px 14px; font-family: var(--mono); font-size: 13px; }
+.cutsbar .chips b { font-family: var(--font); font-weight: 600; }
+
+.live {
+  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px;
+  background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px;
+}
+.live .big { font-family: var(--mono); font-size: 22px; font-weight: 500; }
+.live .stars { font-size: 18px; letter-spacing: 1px; }
+.live .next { font-size: 14px; flex: 1 1 260px; }
+.live .lbl { font-size: 12px; opacity: 0.85; display: block; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.card h2 .n { font-family: var(--mono); color: var(--accent); margin-right: 6px; }
+.field { margin-bottom: 12px; }
+.field:last-child { margin-bottom: 0; }
+.field small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+.pair { display: grid; grid-template-columns: 1fr 84px; gap: 12px; align-items: center; }
+.pair input[type="number"] { text-align: right; }
+.warns { margin: 0; padding: 0; list-style: none; }
+.warns li { color: var(--warn); font-size: 13px; padding: 6px 10px; border-left: 3px solid var(--warn); background: var(--soft); border-radius: 4px; margin-bottom: 6px; }
+
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tile { border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--bg); }
+.tile .k { font-size: 12px; color: var(--muted); }
+.tile .v { font-family: var(--mono); font-size: 24px; font-weight: 500; margin: 2px 0; }
+.tile .s { letter-spacing: 1px; }
+.tile .c { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.tile.hl { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+.scale { margin: 6px 0 4px; padding: 0 10px; }
+.scale .lab { position: relative; display: flex; font-size: 12px; color: var(--muted); height: 18px; }
+.scale .lab span { text-align: center; white-space: nowrap; }
+.track { position: relative; display: flex; height: 14px; margin: 2px 0; border-radius: 7px; }
+.track .seg:first-child { border-radius: 7px 0 0 7px; }
+.track .seg:last-child { border-radius: 0 7px 7px 0; }
+.track .seg { height: 100%; }
+.ticks { position: relative; height: 22px; }
+.ticks span { position: absolute; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; padding-top: 4px; }
+.ticks span::before { content: ""; position: absolute; left: 50%; top: -18px; height: 18px; border-left: 1px dashed var(--muted); }
+.mk { position: absolute; top: 50%; width: 16px; height: 16px; transform: translate(-50%, -50%); border: 2px solid var(--ink); background: var(--surface); border-radius: 50%; }
+.mk.proj { background: var(--ink); }
+.mk.scen { border-radius: 2px; transform: translate(-50%, -50%) rotate(45deg); background: var(--accent); border-color: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px; border: 2px solid var(--ink); background: var(--surface); border-radius: 50%; }
+.legend i.proj { background: var(--ink); }
+.legend i.scen { background: var(--accent); border-radius: 2px; transform: rotate(45deg); }
+
+.tw { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: right; padding: 8px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; white-space: normal; }
+th { font-size: 12px; font-weight: 500; color: var(--muted); }
+td.m { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+tr.cur td { background: var(--soft); }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.pill.met { color: var(--good); }
+.pill.not { color: var(--muted); }
+.up { color: var(--good); }
+.down { color: var(--bad); }
+.note { font-size: 12px; color: var(--muted); margin: 10px 0 0; max-width: 75ch; }
+textarea { width: 100%; font-family: var(--mono); font-size: 12px; min-height: 120px; margin-top: 10px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+
+
+.rgrid { display: grid; grid-template-columns: 1fr 76px 76px; gap: 8px 10px; align-items: center; }
+.rgrid .hd { font-size: 12px; color: var(--muted); }
+.rgrid .hd.r { text-align: right; }
+.rgrid label { margin: 0; font-weight: 400; }
+.rgrid input[type="number"] { text-align: right; padding: 6px 8px; }
+.rgrid .calc { font-family: var(--mono); text-align: right; padding: 6px 8px; color: var(--muted); }
+.bar { display: inline-block; width: 60px; height: 8px; background: var(--b1); border-radius: 4px; vertical-align: middle; margin-left: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.tp { margin: 12px 0 0; padding-left: 20px; }
+.tp li { margin-bottom: 4px; max-width: 75ch; }
+.sel { max-width: 260px; margin-bottom: 8px; }
+
+@media (max-width: 860px) {
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .tiles { grid-template-columns: 1fr; }
+  .cuts { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 420px) {
+  .grid2 { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mk { transition: left 0.15s ease; }
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>SUPD Star Calculator</h1>
+  <p class="sub">Statin Use in Persons with Diabetes. Enter your payor's cut points, then see how pending exclusions, recent fills and outreach move your year-end rate, and which failure reasons are holding it back.</p>
+
+  <section id="setup" class="card" aria-labelledby="setupH">
+    <h2 id="setupH"><span class="n">1</span>Payor cut points</h2>
+    <p class="hint">Use the minimum rate for each star level from your payor's measure sheet. Counts only, no patient identifiers.</p>
+
+    <div id="savedRow" class="field" hidden>
+      <label for="saved">Saved payors</label>
+      <select id="saved"></select>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <label for="payor">Payor</label>
+        <input type="text" id="payor" placeholder="Payor name" autocomplete="off">
+      </div>
+      <div>
+        <label for="year">Measurement year</label>
+        <input type="number" id="year" value="2026" inputmode="numeric">
+      </div>
+    </div>
+
+    <div class="cuts">
+      <div><label for="c2">2 star minimum</label><div class="unit"><input type="number" id="c2" step="0.01" inputmode="decimal" placeholder="0.00"><span>%</span></div></div>
+      <div><label for="c3">3 star minimum</label><div class="unit"><input type="number" id="c3" step="0.01" inputmode="decimal" placeholder="0.00"><span>%</span></div></div>
+      <div><label for="c4">4 star minimum</label><div class="unit"><input type="number" id="c4" step="0.01" inputmode="decimal" placeholder="0.00"><span>%</span></div></div>
+      <div><label for="c5">5 star minimum</label><div class="unit"><input type="number" id="c5" step="0.01" inputmode="decimal" placeholder="0.00"><span>%</span></div></div>
+    </div>
+
+    <div class="field">
+      <label for="rounding">How the payor applies cut points</label>
+      <select id="rounding">
+        <option value="none">Compare the exact rate to the cut point</option>
+        <option value="whole">Round the rate to a whole percent first</option>
+      </select>
+      <small>Below the 2 star minimum counts as 1 star. Confirm the rounding rule in your payor's methodology.</small>
+    </div>
+
+    <p id="setupErr" class="err" role="alert"></p>
+    <div class="row">
+      <button id="go" class="primary" type="button">Start modeling</button>
+      <button id="example" class="link" type="button">Fill in example numbers (not real payor data)</button>
+    </div>
+  </section>
+
+  <div id="model" hidden>
+    <div class="card cutsbar">
+      <div class="chips" id="cutChips"></div>
+      <div class="row" style="margin:0">
+        <button id="export" class="primary" type="button">Export to Excel</button>
+        <button id="edit" class="ghost" type="button">Edit cut points</button>
+      </div>
+    </div>
+    <p id="exportMsg" class="hint" role="status" style="margin:-6px 0 10px"></p>
+
+    <div class="live" id="live" aria-live="polite"></div>
+
+    <div class="cols">
+      <div class="stack">
+        <section class="card" aria-labelledby="h2">
+          <h2 id="h2"><span class="n">2</span>Payor report today</h2>
+          <p class="hint">As the payor currently reports it.</p>
+          <div class="field">
+            <label for="den">Denominator</label>
+            <input type="number" id="den" min="0" step="1" inputmode="numeric" placeholder="Eligible members">
+            <small>All members in the measure, with exclusions already applied.</small>
+          </div>
+          <div class="field">
+            <label for="num">Numerator</label>
+            <input type="number" id="num" min="0" step="1" inputmode="numeric" placeholder="Members with a statin fill">
+            <small>Members already counted as having a statin fill. Everyone else in the denominator is currently failing.</small>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="h3">
+          <h2 id="h3"><span class="n">3</span>Exclusion</h2>
+          <p class="hint">Failing patients you have submitted for removal from the denominator.</p>
+          <div class="field">
+            <label for="exG">Patients with an exclusion pending</label>
+            <input type="number" id="exG" min="0" step="1" inputmode="numeric" value="0">
+            <small>Each one accepted lowers the denominator by one, so the rate goes up.</small>
+          </div>
+          <div class="field">
+            <label for="accN">Expected to be accepted</label>
+            <div class="pair">
+              <input type="range" id="acc" min="0" max="100" step="5" value="100" aria-label="Expected acceptance percent">
+              <input type="number" id="accN" min="0" max="100" step="1" value="100" aria-label="Expected acceptance percent value">
+            </div>
+            <small>Percent of these you expect the payor to approve.</small>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="h4">
+          <h2 id="h4"><span class="n">4</span>Recent statin fills</h2>
+          <p class="hint">Failing patients who filled a statin that the payor report does not count yet.</p>
+          <div class="field">
+            <label for="rf">Patients with a recent fill</label>
+            <input type="number" id="rf" min="0" step="1" inputmode="numeric" value="0">
+            <small>Do not also count them under Exclusion or the reasons below. They count toward the score if they post, but are not a failure reason.</small>
+          </div>
+          <div class="field">
+            <label for="filN">Expected to post by year end</label>
+            <div class="pair">
+              <input type="range" id="fil" min="0" max="100" step="5" value="100" aria-label="Expected fill posting percent">
+              <input type="number" id="filN" min="0" max="100" step="1" value="100" aria-label="Expected fill posting percent value">
+            </div>
+            <small>Percent of these fills you expect to show up in the payor's data.</small>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="h5">
+          <h2 id="h5"><span class="n">5</span>Why patients are failing</h2>
+          <p class="hint">Sort the remaining failing patients by reason. Then enter how many of each you expect to get on a statin by year end.</p>
+          <div class="rgrid" id="rgrid">
+            <span class="hd">Reason</span><span class="hd r">Patients</span><span class="hd r">Converting</span>
+          </div>
+          <small style="display:block;color:var(--muted);font-size:12px;margin-top:8px" id="reasonHelp"></small>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card" aria-labelledby="h6">
+          <h2 id="h6">Where you land</h2>
+          <ul class="warns" id="warns"></ul>
+          <div class="tiles" id="tiles"></div>
+          <div class="scale" id="scale"></div>
+        </section>
+
+        <section class="card" aria-labelledby="h9">
+          <h2 id="h9">Why you may fall short</h2>
+          <p class="hint">Patients still failing at year end in this scenario, by reason.</p>
+          <div class="tw"><table id="why"></table></div>
+          <p class="note" id="whyNote"></p>
+          <label for="target" style="margin-top:14px">Explain the gap to</label>
+          <select id="target" class="sel">
+            <option value="next">Next star level up</option>
+            <option value="2">2 stars</option>
+            <option value="3">3 stars</option>
+            <option value="4">4 stars</option>
+            <option value="5">5 stars</option>
+          </select>
+          <ul class="tp" id="tp"></ul>
+        </section>
+
+        <section class="card" aria-labelledby="h7">
+          <h2 id="h7">Step by step</h2>
+          <div class="tw"><table id="steps"></table></div>
+        </section>
+
+        <section class="card" aria-labelledby="h8">
+          <h2 id="h8">What each star level takes</h2>
+          <p class="hint">Measured from your current scenario, including the Converting column.</p>
+          <div class="tw"><table id="needs"></table></div>
+          <p class="note">Patients to add assumes the denominator stays the same. Accepted exclusions assumes the numerator stays the same and the removed patients are not on a statin. Cushion is how many numerator patients could lapse before the rate drops below that cut point.</p>
+          <div class="row">
+            <button id="copy" class="ghost" type="button">Copy summary</button>
+            <span id="copyMsg" class="hint" role="status"></span>
+          </div>
+          <textarea id="copyBox" readonly hidden aria-label="Summary text"></textarea>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+var SUPDCore = (function () {
+  var RS = ['Adherence', 'Declined', 'Obesity', 'Other', 'Therapy_Gap'];
+  var LABEL = { Adherence: 'Adherence', Declined: 'Declined', Obesity: 'Obesity', Other: 'Other', Therapy_Gap: 'Therapy Gap' };
+
+  function clamp(v, a, b) { return Math.min(Math.max(v, a), b); }
+  function thr(cfg, c) { return cfg.roundWhole ? c - 0.5 : c; }
+  function meets(cfg, n, d, c) { return d > 0 && n * 100 >= thr(cfg, c) * d - 1e-9; }
+  function starsOf(cfg, n, d) {
+    if (d <= 0) return null;
+    var s = 1;
+    for (var i = 0; i < cfg.cuts.length; i++) { if (meets(cfg, n, d, cfg.cuts[i])) s++; }
+    return s;
+  }
+  function rateOf(n, d) { return d > 0 ? (n / d) * 100 : null; }
+  function needAdd(cfg, c, n, d) { return Math.max(0, Math.ceil(thr(cfg, c) * d / 100 - n - 1e-9)); }
+  function needExcl(cfg, c, n, d) {
+    var keep = Math.floor(n * 100 / thr(cfg, c) + 1e-9);
+    if (keep < 1) return null;
+    return Math.max(0, d - keep);
+  }
+  function cushion(cfg, c, n, d) { return Math.max(0, Math.floor(n - thr(cfg, c) * d / 100 + 1e-9)); }
+  function fmt(r) { return r == null ? 'n/a' : r.toFixed(2) + '%'; }
+  function starNum(s) { return s == null ? 'n/a' : s + (s === 1 ? ' star' : ' stars'); }
+
+  /* inp: {D,N,Eg,R,acc,fil,reasons:{k:{n,c}},cuts,roundWhole,payor,year} (integers >= 0) */
+  function compute(inp) {
+    var cfg = { cuts: inp.cuts, roundWhole: inp.roundWhole };
+    var warns = [];
+    var D = inp.D, N = inp.N;
+    if (N > D) { warns.push('The numerator is larger than the denominator. Using the denominator as the numerator.'); N = D; }
+    var gap = D - N;
+    var Eg = inp.Eg, R = inp.R;
+    if (Eg > gap) { warns.push('Pending exclusions exceed the ' + gap + ' patients currently failing. Capped.'); Eg = gap; }
+    if (R > gap - Eg) { warns.push('Pending exclusions plus recent fills exceed the ' + gap + ' patients currently failing. Recent fills capped at ' + (gap - Eg) + '.'); R = gap - Eg; }
+    var pool = gap - Eg - R, left = pool, over = false, reasons = {}, conv = 0;
+    RS.forEach(function (k) {
+      var n = inp.reasons[k].n;
+      if (n > left) { over = true; n = left; }
+      left -= n;
+      var c = clamp(inp.reasons[k].c, 0, n);
+      reasons[k] = { n: n, c: c };
+      conv += c;
+    });
+    if (over) warns.push('Reason counts add up to more than the ' + pool + ' failing patients not already counted as an exclusion or recent fill. Extra patients were dropped.');
+    var unsorted = left;
+    var acc = clamp(inp.acc, 0, 100), fil = clamp(inp.fil, 0, 100);
+    var ag = Math.round(Eg * acc / 100 + 1e-9);
+    var fr = Math.round(R * fil / 100 + 1e-9);
+    var D1 = D - ag, N1 = N, N2 = N + fr, N3 = N2 + conv;
+    var steps = [
+      { k: 'Reported today', D: D, N: N },
+      { k: 'After pending exclusions', D: D1, N: N1 },
+      { k: 'After recent fills post', D: D1, N: N2 },
+      { k: 'After outreach what-if', D: D1, N: N3 }
+    ];
+    var list = [
+      { key: 'Exclusion', label: 'Exclusion', today: Eg, resolved: ag, kind: 'excl' }
+    ];
+    RS.forEach(function (k) { list.push({ key: k, label: LABEL[k], today: reasons[k].n, resolved: reasons[k].c, kind: 'add' }); });
+    var totalStill = 0;
+    list.forEach(function (r) { r.still = r.today - r.resolved; totalStill += r.still; });
+    list.forEach(function (r) {
+      r.share = totalStill > 0 ? r.still / totalStill : 0;
+      var cn = r.kind === 'excl' ? N3 : N3 + r.still;
+      var cd = r.kind === 'excl' ? D1 - r.still : D1;
+      r.closedRate = rateOf(cn, cd);
+      r.closedStars = starsOf(cfg, cn, cd);
+    });
+    return {
+      cfg: cfg, warns: warns, steps: steps, rows: list, totalStill: totalStill,
+      ag: ag, fr: fr, conv: conv, remaining: D1 - N3, unassigned: Math.max(0, D1 - N3 - totalStill),
+      eff: { D: D, N: N, Eg: Eg, R: R, acc: acc, fil: fil, reasons: reasons, unsorted: unsorted,
+             cuts: inp.cuts, roundWhole: inp.roundWhole, payor: inp.payor || '', year: inp.year || '' }
+    };
+  }
+
+  /* target: index into cuts, or null for "next unmet level" */
+  function nextIdx(m) {
+    var s = m.steps[3];
+    for (var i = 0; i < m.cfg.cuts.length; i++) { if (!meets(m.cfg, s.N, s.D, m.cfg.cuts[i])) return i; }
+    return -1;
+  }
+  function talking(m, target) {
+    var cfg = m.cfg, s = m.steps[3], out = [];
+    if (s.D <= 0) return out;
+    var rate = rateOf(s.N, s.D), st = starsOf(cfg, s.N, s.D);
+    out.push('Projected year-end rate is ' + fmt(rate) + ' (' + starNum(st) + ') at ' + s.N + ' of ' + s.D + '.');
+    var idx = target == null ? nextIdx(m) : target;
+    if (idx >= 0) {
+      var c = cfg.cuts[idx];
+      if (meets(cfg, s.N, s.D, c)) {
+        out.push('The ' + (idx + 2) + ' star cut point of ' + c + '% is met with a cushion of ' + cushion(cfg, c, s.N, s.D) + ' patients.');
+      } else {
+        var add = needAdd(cfg, c, s.N, s.D);
+        out.push('The ' + (idx + 2) + ' star cut point is ' + c + '%. ' + (add <= s.D - s.N ? 'That is ' + add + ' patient' + (add === 1 ? '' : 's') + ' short.' : 'Adding patients alone cannot reach it.'));
+      }
+    } else {
+      out.push('Every star level is met.');
+    }
+    if (m.totalStill > 0) {
+      var sorted = m.rows.filter(function (r) { return r.still > 0; }).sort(function (a, b) { return b.still - a.still; });
+      out.push(m.totalStill + ' patients are still failing at year end: ' + sorted.map(function (r) {
+        return r.label + ' ' + r.still + ' (' + Math.round(r.share * 100) + '%)';
+      }).join(', ') + '.');
+      var top = sorted[0];
+      out.push('Largest driver is ' + top.label + '. Closing it alone would put the rate at ' + fmt(top.closedRate) + ' (' + starNum(top.closedStars) + ').');
+    }
+    if (m.unassigned > 0) out.push(m.unassigned + ' other failing patient' + (m.unassigned === 1 ? ' is' : 's are') + ' not assigned a reason yet.');
+    var ex = m.rows[0];
+    if (ex.still > 0) out.push(ex.still + ' submitted exclusion' + (ex.still === 1 ? ' is' : 's are') + ' not expected to be accepted and stay in the denominator.');
+    return out;
+  }
+
+  /* ---------------- XLSX writer (no dependencies) ---------------- */
+  function colIdx(l) { var n = 0; for (var i = 0; i < l.length; i++) n = n * 26 + (l.charCodeAt(i) - 64); return n; }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function sheetXml(grid, widths) {
+    var rows = {};
+    Object.keys(grid).forEach(function (a) {
+      var mm = /^([A-Z]+)(\d+)$/.exec(a);
+      var r = parseInt(mm[2], 10);
+      (rows[r] = rows[r] || []).push({ col: mm[1], a: a, c: grid[a] });
+    });
+    var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+    x += '<cols>' + widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>';
+    Object.keys(rows).map(Number).sort(function (a, b) { return a - b; }).forEach(function (r) {
+      x += '<row r="' + r + '">';
+      rows[r].sort(function (p, q) { return colIdx(p.col) - colIdx(q.col); }).forEach(function (e) {
+        var c = e.c, s = c.s ? ' s="' + c.s + '"' : '';
+        if (c.f != null) {
+          if (typeof c.v === 'number') x += '<c r="' + e.a + '"' + s + '><f>' + esc(c.f) + '</f><v>' + c.v + '</v></c>';
+          else x += '<c r="' + e.a + '"' + s + ' t="str"><f>' + esc(c.f) + '</f><v>' + esc(c.v == null ? '' : c.v) + '</v></c>';
+        } else if (typeof c.v === 'number') {
+          x += '<c r="' + e.a + '"' + s + '><v>' + c.v + '</v></c>';
+        } else if (c.v === '' || c.v == null) {
+          x += '<c r="' + e.a + '"' + s + '/>';
+        } else {
+          x += '<c r="' + e.a + '"' + s + ' t="inlineStr"><is><t xml:space="preserve">' + esc(c.v) + '</t></is></c>';
+        }
+      });
+      x += '</row>';
+    });
+    return x + '</sheetData></worksheet>';
+  }
+  var STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>' +
+    '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0E6B6B"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF4CC"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="8">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+    '<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
+    '<xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+    '<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/>' +
+    '<xf numFmtId="2" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/>' +
+    '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+    '<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+
+  var crcTable = (function () {
+    var t = [], c, n, k;
+    for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = crcTable[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) {
+    var enc = new TextEncoder(), parts = [], central = [], offset = 0;
+    files.forEach(function (f) {
+      var name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+      var lh = new Uint8Array(30 + name.length), dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true); dv.setUint16(8, 0, true);
+      dv.setUint16(10, 0, true); dv.setUint16(12, 0x21, true); dv.setUint32(14, crc, true);
+      dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true); dv.setUint16(26, name.length, true); dv.setUint16(28, 0, true);
+      lh.set(name, 30);
+      var ch = new Uint8Array(46 + name.length), cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
+      cv.setUint16(12, 0, true); cv.setUint16(14, 0x21, true); cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, name.length, true);
+      cv.setUint32(42, offset, true);
+      ch.set(name, 46);
+      parts.push(lh, data); central.push(ch);
+      offset += lh.length + data.length;
+    });
+    var cdSize = 0; central.forEach(function (c) { cdSize += c.length; });
+    var end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+    ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+    var all = parts.concat(central, [end]), total = 0;
+    all.forEach(function (p) { total += p.length; });
+    var out = new Uint8Array(total), pos = 0;
+    all.forEach(function (p) { out.set(p, pos); pos += p.length; });
+    return out;
+  }
+
+  function buildXlsx(m, talkLines) {
+    var e = m.eff, cfg = m.cfg, S = m.steps;
+    var TOL = '0.000000001';
+    function starF(nE, dE, pre) {
+      pre = pre || '';
+      var t = ['B7', 'B8', 'B9', 'B10'].map(function (c) { return '(' + nE + '*100>=(' + pre + '$' + c[0] + '$' + c.slice(1) + '-' + pre + '$B$12)*' + dE + '-' + TOL + ')'; });
+      return 'IF(' + dE + '<=0,"",1+' + t.join('+') + ')';
+    }
+    var g = {}, P = function (a, v, s) { g[a] = { v: v, s: s || 0 }; }, F = function (a, f, v, s) { g[a] = { f: f, v: v, s: s || 0 }; };
+    P('A1', 'SUPD Star Calculator', 6);
+    P('A2', 'Payor'); P('B2', e.payor, 4);
+    P('A3', 'Measurement year'); P('B3', e.year === '' ? '' : (isFinite(+e.year) ? +e.year : e.year), 4);
+    P('A4', 'Yellow cells are inputs. Everything else recalculates when you change them.');
+    P('A6', 'Cut points (minimum rate, %)', 2); P('B6', '', 2);
+    ['2 stars', '3 stars', '4 stars', '5 stars'].forEach(function (l, i) { P('A' + (7 + i), l); P('B' + (7 + i), e.cuts[i], 5); });
+    P('A11', 'Round rate to whole percent first? (Yes or No)'); P('B11', e.roundWhole ? 'Yes' : 'No', 4);
+    F('B12', 'IF(B11="Yes",0.5,0)', e.roundWhole ? 0.5 : 0, 3); P('A12', 'Cut point adjustment');
+    P('A14', 'Payor report today', 2); P('B14', '', 2);
+    P('A15', 'Denominator'); P('B15', e.D, 4);
+    P('A16', 'Numerator'); P('B16', e.N, 4);
+    P('A18', 'Exclusion (pending removal)', 2); P('B18', '', 2);
+    P('A19', 'Failing patients with an exclusion submitted'); P('B19', e.Eg, 4);
+    P('A20', 'Expected to be accepted (%)'); P('B20', e.acc, 4);
+    P('A22', 'Recent statin fills', 2); P('B22', '', 2);
+    P('A23', 'Patients with a recent fill not yet counted'); P('B23', e.R, 4);
+    P('A24', 'Expected to post by year end (%)'); P('B24', e.fil, 4);
+    P('A26', 'Why patients are failing', 2); P('B26', 'Patients', 2); P('C26', 'Converting by year end', 2);
+    var RS2 = ['Adherence', 'Declined', 'Obesity', 'Other', 'Therapy_Gap'];
+    RS2.forEach(function (k, i) { P('A' + (27 + i), LABEL[k]); P('B' + (27 + i), e.reasons[k].n, 4); P('C' + (27 + i), e.reasons[k].c, 4); });
+    P('A32', 'Not yet assigned a reason (calculated)');
+    F('B32', 'MAX(0,(B15-B16)-B19-B23-SUM(B27:B31))', e.unsorted, 0);
+
+    P('E6', 'Step', 2); P('F6', 'Denominator', 2); P('G6', 'Numerator', 2); P('H6', 'Rate (%)', 2); P('I6', 'Change (pts)', 2); P('J6', 'Stars', 2);
+    var fS = ['B15', 'B15-ROUND(B19*B20/100,0)', 'F8', 'F9'];
+    var gS = ['B16', 'G7', 'G8+ROUND(B23*B24/100,0)', 'G9+SUM(C27:C31)'];
+    S.forEach(function (st, i) {
+      var r = 7 + i, rate = rateOf(st.N, st.D), prev = i > 0 ? rateOf(S[i - 1].N, S[i - 1].D) : null;
+      P('E' + r, st.k);
+      F('F' + r, fS[i], st.D); F('G' + r, gS[i], st.N);
+      F('H' + r, 'IF(F' + r + '>0,G' + r + '/F' + r + '*100,"")', rate == null ? '' : rate, 3);
+      if (i > 0) F('I' + r, 'IF(AND(ISNUMBER(H' + r + '),ISNUMBER(H' + (r - 1) + ')),H' + r + '-H' + (r - 1) + ',"")', rate == null || prev == null ? '' : rate - prev, 3);
+      var s = starsOf(cfg, st.N, st.D);
+      F('J' + r, starF('G' + r, 'F' + r), s == null ? '' : s);
+    });
+
+    P('E13', 'Star level', 2); P('F13', 'Cut (%)', 2); P('G13', 'Effective cut (%)', 2); P('H13', 'Status', 2); P('I13', 'Patients to add', 2); P('J13', 'Or exclusions accepted', 2); P('K13', 'Cushion', 2);
+    var sc = S[3];
+    e.cuts.forEach(function (c, i) {
+      var r = 14 + i, met = meets(cfg, sc.N, sc.D, c);
+      P('E' + r, (i + 2) + ' stars');
+      F('F' + r, 'B' + (7 + i), c, 3);
+      F('G' + r, 'F' + r + '-$B$12', thr(cfg, c), 3);
+      F('H' + r, 'IF($F$10<=0,"",IF($G$10*100>=G' + r + '*$F$10-' + TOL + ',"Met","Not met"))', sc.D <= 0 ? '' : (met ? 'Met' : 'Not met'));
+      var addRaw = 'MAX(0,ROUNDUP(G' + r + '*$F$10/100-$G$10-' + TOL + ',0))';
+      var addV = sc.D <= 0 ? '' : (met ? 0 : (needAdd(cfg, c, sc.N, sc.D) > sc.D - sc.N ? 'Not reachable' : needAdd(cfg, c, sc.N, sc.D)));
+      F('I' + r, 'IF($F$10<=0,"",IF(H' + r + '="Met",0,IF(' + addRaw + '>$F$10-$G$10,"Not reachable",' + addRaw + ')))', addV);
+      var keep = 'ROUNDDOWN($G$10*100/G' + r + '+' + TOL + ',0)';
+      var nx = needExcl(cfg, c, sc.N, sc.D);
+      var exV = sc.D <= 0 ? '' : (met ? 0 : (nx == null ? 'Not reachable' : nx));
+      F('J' + r, 'IF($F$10<=0,"",IF(H' + r + '="Met",0,IF(' + keep + '<1,"Not reachable",$F$10-' + keep + ')))', exV);
+      F('K' + r, 'IF(H' + r + '="Met",MAX(0,ROUNDDOWN($G$10-G' + r + '*$F$10/100-' + 0 + '+' + TOL + ',0)),"")', met ? cushion(cfg, c, sc.N, sc.D) : '');
+    });
+    // fix cushion formula precisely: N - thr*D/100
+    for (var i2 = 0; i2 < 4; i2++) {
+      var r2 = 14 + i2, c2 = e.cuts[i2];
+      g['K' + r2].f = 'IF(H' + r2 + '="Met",MAX(0,ROUNDDOWN($G$10-G' + r2 + '*$F$10/100+' + TOL + ',0)),"")';
+    }
+
+    // Gap reasons sheet
+    var h = {}, HP = function (a, v, s) { h[a] = { v: v, s: s || 0 }; }, HF = function (a, f, v, s) { h[a] = { f: f, v: v, s: s || 0 }; };
+    ['Reason', 'Patients today', 'Resolved by year end', 'Still failing at year end', 'Share of year-end gap', 'Rate if closed (%)', 'Stars if closed'].forEach(function (t, i) { HP(String.fromCharCode(65 + i) + '1', t, 2); });
+    var srcB = ['Model!B19', 'Model!B27', 'Model!B28', 'Model!B29', 'Model!B30', 'Model!B31'];
+    var srcC = ['ROUND(Model!B19*Model!B20/100,0)', 'Model!C27', 'Model!C28', 'Model!C29', 'Model!C30', 'Model!C31'];
+    m.rows.forEach(function (r, i) {
+      var rr = 2 + i;
+      HP('A' + rr, r.label);
+      HF('B' + rr, srcB[i], r.today);
+      HF('C' + rr, srcC[i], r.resolved);
+      HF('D' + rr, 'B' + rr + '-C' + rr, r.still);
+      HF('E' + rr, 'IF($D$8>0,D' + rr + '/$D$8,0)', r.share, 7);
+      var nE = r.kind === 'excl' ? 'Model!$G$10' : '(Model!$G$10+D' + rr + ')';
+      var dE = r.kind === 'excl' ? '(Model!$F$10-D' + rr + ')' : 'Model!$F$10';
+      HF('F' + rr, 'IF(' + dE + '>0,' + nE + '/' + dE + '*100,"")', r.closedRate == null ? '' : r.closedRate, 3);
+      var terms = ['$B$7', '$B$8', '$B$9', '$B$10'].map(function (c) { return '(' + nE + '*100>=(Model!' + c + '-Model!$B$12)*' + dE + '-' + TOL + ')'; });
+      HF('G' + rr, 'IF(' + dE + '<=0,"",1+' + terms.join('+') + ')', r.closedStars == null ? '' : r.closedStars);
+    });
+    HP('A8', 'Total', 1);
+    var tot = { B: 0, C: 0, D: 0 };
+    m.rows.forEach(function (r) { tot.B += r.today; tot.C += r.resolved; tot.D += r.still; });
+    HF('B8', 'SUM(B2:B7)', tot.B, 1); HF('C8', 'SUM(C2:C7)', tot.C, 1); HF('D8', 'SUM(D2:D7)', tot.D, 1);
+    HP('A10', 'Talking points', 1);
+    (talkLines || []).forEach(function (t, i) { HP('A' + (11 + i), t); });
+    HP('A' + (12 + (talkLines || []).length), 'Patients still failing who have no reason assigned are not listed above. Rate if closed: for Exclusion, the still-failing patients are removed from the denominator. For every other row, they are added to the numerator. All other rows stay as projected.');
+
+    var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Model" sheetId="1" r:id="rId1"/><sheet name="Gap reasons" sheetId="2" r:id="rId2"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
+    var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+    return zip([
+      { name: '[Content_Types].xml', data: ct },
+      { name: '_rels/.rels', data: rels },
+      { name: 'xl/workbook.xml', data: wb },
+      { name: 'xl/_rels/workbook.xml.rels', data: wbRels },
+      { name: 'xl/styles.xml', data: STYLES },
+      { name: 'xl/worksheets/sheet1.xml', data: sheetXml(g, [46, 14, 22, 3, 26, 14, 18, 16, 20, 22, 12]) },
+      { name: 'xl/worksheets/sheet2.xml', data: sheetXml(h, [26, 16, 20, 24, 20, 18, 16]) }
+    ]);
+  }
+
+  return { RS: RS, LABEL: LABEL, compute: compute, talking: talking, nextIdx: nextIdx, buildXlsx: buildXlsx,
+           meets: meets, starsOf: starsOf, rateOf: rateOf, needAdd: needAdd, needExcl: needExcl, cushion: cushion, fmt: fmt, starNum: starNum, clamp: clamp };
+})();
+
+</script>
+<script>
+(function () {
+  var C = SUPDCore;
+  var $ = function (id) { return document.getElementById(id); };
+  var cuts = [0, 0, 0, 0], roundWhole = false, lastSummary = '', lastModel = null, lastTalk = [], dl = null;
+
+  try {
+    if (window.claude && window.claude.use) {
+      window.claude.use('downloads').then(function (x) { dl = x || null; }, function () { dl = null; });
+    }
+  } catch (e) { dl = null; }
+
+  function readInt(id) { var v = parseInt($(id).value, 10); return isFinite(v) && v > 0 ? v : 0; }
+  function starTxt(s) { return s == null ? 'n/a' : new Array(s + 1).join('★') + new Array(6 - s).join('☆'); }
+
+  /* reasons grid */
+  var grid = $('rgrid');
+  C.RS.forEach(function (k) {
+    var l = document.createElement('label'); l.setAttribute('for', 'rn_' + k); l.textContent = C.LABEL[k];
+    var a = document.createElement('input'); a.type = 'number'; a.min = 0; a.step = 1; a.id = 'rn_' + k; a.value = 0; a.setAttribute('inputmode', 'numeric');
+    var b = document.createElement('input'); b.type = 'number'; b.min = 0; b.step = 1; b.id = 'rc_' + k; b.value = 0; b.setAttribute('inputmode', 'numeric'); b.setAttribute('aria-label', C.LABEL[k] + ' converting');
+    grid.appendChild(l); grid.appendChild(a); grid.appendChild(b);
+    a.addEventListener('input', render); b.addEventListener('input', render);
+  });
+
+  /* saved payors */
+  function loadSaved() { try { return JSON.parse(localStorage.getItem('supd-calc-payors') || '{}') || {}; } catch (e) { return {}; } }
+  function storeSaved(o) { try { localStorage.setItem('supd-calc-payors', JSON.stringify(o)); } catch (e) { /* unavailable */ } }
+  function refreshSaved() {
+    var names = Object.keys(loadSaved()), sel = $('saved');
+    sel.innerHTML = '';
+    var f = document.createElement('option'); f.value = ''; f.textContent = 'Choose a saved payor'; sel.appendChild(f);
+    names.forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+    $('savedRow').hidden = names.length === 0;
+  }
+  $('saved').addEventListener('change', function () {
+    var s = loadSaved()[this.value];
+    if (!s) return;
+    $('payor').value = this.value; $('year').value = s.year || '';
+    ['c2', 'c3', 'c4', 'c5'].forEach(function (id, i) { $(id).value = s.cuts[i]; });
+    $('rounding').value = s.round ? 'whole' : 'none';
+  });
+
+  /* setup */
+  function validateCuts(v) {
+    if (v.some(function (x) { return !isFinite(x); })) return 'Enter a cut point for every star level.';
+    if (v.some(function (x) { return x <= 0 || x > 100; })) return 'Cut points must be above 0 and no higher than 100.';
+    for (var i = 1; i < v.length; i++) if (v[i] <= v[i - 1]) return 'Each star level needs a higher cut point than the level below it.';
+    return '';
+  }
+  $('go').addEventListener('click', function () {
+    var v = ['c2', 'c3', 'c4', 'c5'].map(function (id) { return parseFloat($(id).value); });
+    var err = validateCuts(v);
+    $('setupErr').textContent = err;
+    if (err) return;
+    cuts = v; roundWhole = $('rounding').value === 'whole';
+    var name = $('payor').value.trim();
+    if (name) { var s = loadSaved(); s[name] = { cuts: v, round: roundWhole, year: $('year').value }; storeSaved(s); refreshSaved(); }
+    $('setup').hidden = true; $('model').hidden = false;
+    render(); window.scrollTo(0, 0);
+  });
+  $('edit').addEventListener('click', function () { $('setup').hidden = false; $('model').hidden = true; });
+  $('example').addEventListener('click', function () {
+    $('payor').value = 'Example payor';
+    ['70', '78', '85', '91'].forEach(function (x, i) { $(['c2', 'c3', 'c4', 'c5'][i]).value = x; });
+    $('den').value = 240; $('num').value = 190; $('exG').value = 6; $('rf').value = 8;
+    var ex = { Adherence: [12, 4], Declined: [8, 0], Obesity: [2, 0], Other: [3, 0], Therapy_Gap: [5, 2] };
+    C.RS.forEach(function (k) { $('rn_' + k).value = ex[k][0]; $('rc_' + k).value = ex[k][1]; });
+    $('go').click();
+  });
+
+  function pair(r, n) {
+    $(r).addEventListener('input', function () { $(n).value = this.value; render(); });
+    $(n).addEventListener('input', function () { $(r).value = this.value; render(); });
+  }
+  pair('acc', 'accN'); pair('fil', 'filN');
+  ['den', 'num', 'exG', 'rf'].forEach(function (id) { $(id).addEventListener('input', render); });
+  $('target').addEventListener('change', render);
+
+  function readInputs() {
+    var reasons = {};
+    C.RS.forEach(function (k) { reasons[k] = { n: readInt('rn_' + k), c: readInt('rc_' + k) }; });
+    return {
+      D: readInt('den'), N: readInt('num'), Eg: readInt('exG'), R: readInt('rf'),
+      acc: parseFloat($('accN').value) || 0, fil: parseFloat($('filN').value) || 0,
+      reasons: reasons,
+      cuts: cuts, roundWhole: roundWhole, payor: $('payor').value.trim(), year: $('year').value
+    };
+  }
+
+  function render() {
+    if ($('model').hidden) return;
+    var m = C.compute(readInputs()); lastModel = m;
+    var S = m.steps, cfg = m.cfg;
+    var payor = $('payor').value.trim(), year = $('year').value;
+
+    // write back clamped converting values 
+    C.RS.forEach(function (k) {
+      var el = $('rc_' + k);
+      if (el.value !== '' && parseInt(el.value, 10) !== m.eff.reasons[k].c) el.value = m.eff.reasons[k].c;
+    });
+    var failing = m.eff.D - m.eff.N;
+    $('reasonHelp').textContent = failing + ' patients are failing today. ' + m.eff.Eg + ' have a pending exclusion and ' + m.eff.R + ' recent fills, so ' + (failing - m.eff.Eg - m.eff.R) + ' are left to sort into reasons.' + (m.eff.unsorted > 0 ? ' ' + m.eff.unsorted + ' not sorted yet.' : '');
+
+    var chips = $('cutChips'); chips.innerHTML = '';
+    var head = document.createElement('span'); head.innerHTML = '<b></b>';
+    head.firstChild.textContent = (payor || 'Payor') + (year ? ' ' + year : '');
+    chips.appendChild(head);
+    cuts.forEach(function (c, i) { var s = document.createElement('span'); s.textContent = (i + 2) + '★ ≥ ' + c + '%'; chips.appendChild(s); });
+    if (roundWhole) { var r = document.createElement('span'); r.textContent = 'rate rounded to whole percent'; chips.appendChild(r); }
+
+    var w = $('warns'); w.innerHTML = '';
+    m.warns.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; w.appendChild(li); });
+
+    var rep = S[0], proj = S[2], scen = S[3];
+    var rRep = C.rateOf(rep.N, rep.D), rProj = C.rateOf(proj.N, proj.D), rScen = C.rateOf(scen.N, scen.D);
+    var sRep = C.starsOf(cfg, rep.N, rep.D), sProj = C.starsOf(cfg, proj.N, proj.D), sScen = C.starsOf(cfg, scen.N, scen.D);
+
+    var nextText = '', idx = C.nextIdx(m);
+    if (scen.D <= 0) nextText = 'Enter a denominator and numerator to see your projection.';
+    else if (idx === -1) nextText = 'Every star level is met. You can lose ' + C.cushion(cfg, cuts[3], scen.N, scen.D) + ' numerator patients and still hold 5 stars.';
+    else {
+      var add = C.needAdd(cfg, cuts[idx], scen.N, scen.D);
+      nextText = 'Next level is ' + (idx + 2) + ' stars at ' + cuts[idx] + '%. ' + (add <= scen.D - scen.N ? 'Add ' + add + ' more patient' + (add === 1 ? '' : 's') + ' to the numerator.' : 'Adding patients alone cannot reach it.');
+    }
+    var live = $('live'); live.innerHTML = '';
+    function blk(lbl, cls, txt) {
+      var d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span');
+      a.className = 'lbl'; a.textContent = lbl; b.className = cls; b.textContent = txt; d.appendChild(a); d.appendChild(b); live.appendChild(d);
+    }
+    blk('Scenario rate', 'big', C.fmt(rScen));
+    blk('Stars', 'stars', starTxt(sScen) + (sScen == null ? '' : '  ' + sScen));
+    var nx = document.createElement('div'); nx.className = 'next'; nx.textContent = nextText; live.appendChild(nx);
+
+    var tiles = $('tiles'); tiles.innerHTML = '';
+    [['Reported today', rRep, sRep, rep, false], ['Projected, no outreach', rProj, sProj, proj, m.conv === 0], ['With converting patients', rScen, sScen, scen, m.conv > 0]].forEach(function (t) {
+      var d = document.createElement('div'); d.className = 'tile' + (t[4] ? ' hl' : '');
+      var k = document.createElement('div'); k.className = 'k'; k.textContent = t[0];
+      var v = document.createElement('div'); v.className = 'v'; v.textContent = C.fmt(t[1]);
+      var s = document.createElement('div'); s.className = 's'; s.textContent = starTxt(t[2]) + ' ' + C.starNum(t[2]);
+      var n = document.createElement('div'); n.className = 'c'; n.textContent = t[3].N + ' / ' + t[3].D;
+      d.appendChild(k); d.appendChild(v); d.appendChild(s); d.appendChild(n); tiles.appendChild(d);
+    });
+
+    var lo = Math.max(0, Math.floor(cuts[0] - 10)), hi = 100, span = hi - lo;
+    function pos(v) { return C.clamp((v - lo) / span * 100, 0, 100); }
+    var bounds = [lo].concat(cuts).concat([hi]), labHtml = '', segHtml = '', tickHtml = '';
+    for (var j = 0; j < 5; j++) {
+      var wp = Math.max(0, (bounds[j + 1] - bounds[j]) / span * 100);
+      labHtml += '<span style="width:' + wp + '%">' + (j + 1) + '★</span>';
+      segHtml += '<div class="seg" style="width:' + wp + '%;background:var(--b' + (j + 1) + ')"></div>';
+    }
+    cuts.forEach(function (cv) { tickHtml += '<span style="left:' + pos(cv) + '%">' + cv + '%</span>'; });
+    var mk = '';
+    if (rep.D > 0) {
+      mk += '<span class="mk" title="Reported ' + C.fmt(rRep) + '" style="left:' + pos(rRep) + '%"></span>';
+      mk += '<span class="mk proj" title="Projected ' + C.fmt(rProj) + '" style="left:' + pos(rProj) + '%"></span>';
+      if (m.conv > 0) mk += '<span class="mk scen" title="With converting patients ' + C.fmt(rScen) + '" style="left:' + pos(rScen) + '%"></span>';
+    }
+    $('scale').innerHTML = '<div class="lab">' + labHtml + '</div><div class="track">' + segHtml + mk + '</div><div class="ticks">' + tickHtml + '</div>' +
+      '<div class="legend"><span><i></i>Reported today</span><span><i class="proj"></i>Projected, no outreach</span>' + (m.conv > 0 ? '<span><i class="scen"></i>With converting patients</span>' : '') + '</div>';
+
+    // why table
+    var wt = '<thead><tr><th>Reason</th><th>Today</th><th>Resolved</th><th>Still failing</th><th>Share</th><th>Rate if closed</th><th>Stars if closed</th></tr></thead><tbody>', tt = 0, tr = 0, ts = 0;
+    m.rows.forEach(function (r) {
+      tt += r.today; tr += r.resolved; ts += r.still;
+      wt += '<tr><td>' + r.label + '</td><td class="m">' + r.today + '</td><td class="m">' + r.resolved + '</td><td class="m">' + r.still + '</td><td class="m">' + Math.round(r.share * 100) + '%<span class="bar"><i style="width:' + Math.round(r.share * 100) + '%"></i></span></td><td class="m">' + C.fmt(r.closedRate) + '</td><td class="m">' + (r.closedStars == null ? 'n/a' : r.closedStars) + '</td></tr>';
+    });
+    wt += '<tr><td><b>Total listed</b></td><td class="m">' + tt + '</td><td class="m">' + tr + '</td><td class="m">' + ts + '</td><td></td><td></td><td></td></tr>';
+    $('why').innerHTML = wt + '</tbody>';
+    $('whyNote').textContent = m.unassigned > 0 ? m.unassigned + ' more patients are still failing but are not shown above because no reason is entered for them, or their recent fill is not expected to post.' : '';
+
+    var tv = $('target').value;
+    lastTalk = C.talking(m, tv === 'next' ? null : parseInt(tv, 10) - 2);
+    var tp = $('tp'); tp.innerHTML = '';
+    lastTalk.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; tp.appendChild(li); });
+
+    // steps
+    var rows = '<thead><tr><th>Step</th><th>Denominator</th><th>Numerator</th><th>Rate</th><th>Change</th><th>Stars</th></tr></thead><tbody>';
+    S.forEach(function (st, i) {
+      var r = C.rateOf(st.N, st.D), prev = i > 0 ? C.rateOf(S[i - 1].N, S[i - 1].D) : null, ch = '';
+      if (i > 0 && r != null && prev != null) {
+        var diff = r - prev, cls = Math.abs(diff) < 0.005 ? '' : (diff > 0 ? 'up' : 'down');
+        ch = '<span class="' + cls + '">' + (diff > 0.005 ? '+' : '') + diff.toFixed(2) + ' pts</span>';
+      }
+      var s = C.starsOf(cfg, st.N, st.D);
+      rows += '<tr' + (i === 3 ? ' class="cur"' : '') + '><td>' + st.k + '</td><td class="m">' + st.D + '</td><td class="m">' + st.N + '</td><td class="m">' + C.fmt(r) + '</td><td class="m">' + ch + '</td><td class="m">' + (s == null ? 'n/a' : s) + '</td></tr>';
+    });
+    $('steps').innerHTML = rows + '</tbody>';
+
+    // needs
+    var nt = '<thead><tr><th>Star level</th><th>Cut point</th><th>Status</th><th>Patients to add</th><th>Or exclusions accepted</th><th>Cushion</th></tr></thead><tbody>', sum = [];
+    cuts.forEach(function (cv, i) {
+      var met = C.meets(cfg, scen.N, scen.D, cv), addTxt, exTxt, cush;
+      if (scen.D <= 0) { addTxt = exTxt = cush = 'n/a'; }
+      else if (met) { addTxt = '0'; exTxt = '0'; cush = C.cushion(cfg, cv, scen.N, scen.D) + ' patients'; }
+      else {
+        var a = C.needAdd(cfg, cv, scen.N, scen.D), x = C.needExcl(cfg, cv, scen.N, scen.D);
+        addTxt = a <= scen.D - scen.N ? String(a) : 'Not reachable';
+        exTxt = x == null ? 'Not reachable' : String(x); cush = 'None';
+      }
+      sum.push((i + 2) + ' stars (' + cv + '%): ' + (met ? 'met, cushion ' + cush : 'add ' + addTxt + ' patients, or ' + exTxt + ' accepted exclusions'));
+      nt += '<tr><td>' + (i + 2) + ' stars</td><td class="m">' + cv + '%</td><td><span class="pill ' + (met ? 'met' : 'not') + '">' + (met ? 'Met' : 'Not met') + '</span></td><td class="m">' + addTxt + '</td><td class="m">' + exTxt + '</td><td class="m">' + cush + '</td></tr>';
+    });
+    $('needs').innerHTML = nt + '</tbody>';
+
+    lastSummary = 'SUPD projection' + (payor ? ' for ' + payor : '') + (year ? ' ' + year : '') + '\n' +
+      'Reported: ' + rep.N + '/' + rep.D + ' = ' + C.fmt(rRep) + ' (' + C.starNum(sRep) + ')\n' +
+      'After pending exclusions (' + m.ag + '): ' + S[1].N + '/' + S[1].D + ' = ' + C.fmt(C.rateOf(S[1].N, S[1].D)) + '\n' +
+      'After recent fills (' + m.fr + '): ' + proj.N + '/' + proj.D + ' = ' + C.fmt(rProj) + ' (' + C.starNum(sProj) + ')\n' +
+      (m.conv > 0 ? 'With converting patients (+' + m.conv + '): ' + scen.N + '/' + scen.D + ' = ' + C.fmt(rScen) + ' (' + C.starNum(sScen) + ')\n' : '') +
+      sum.join('\n') + '\n\nTalking points\n' + lastTalk.join('\n');
+  }
+
+  /* copy and export */
+  function showText(text, msg) {
+    var box = $('copyBox'); box.value = text; box.hidden = false; box.focus(); box.select();
+    $('copyMsg').textContent = msg;
+  }
+  $('copy').addEventListener('click', function () {
+    try {
+      navigator.clipboard.writeText(lastSummary).then(function () { $('copyMsg').textContent = 'Copied.'; $('copyBox').hidden = true; },
+        function () { showText(lastSummary, 'Select and copy the text below.'); });
+    } catch (e) { showText(lastSummary, 'Select and copy the text below.'); }
+  });
+
+  function tsv(m) {
+    var L = [];
+    L.push(['Step', 'Denominator', 'Numerator', 'Rate (%)', 'Stars'].join('\t'));
+    m.steps.forEach(function (s) { var r = C.rateOf(s.N, s.D); L.push([s.k, s.D, s.N, r == null ? '' : r.toFixed(2), C.starsOf(m.cfg, s.N, s.D) || ''].join('\t')); });
+    L.push('');
+    L.push(['Reason', 'Today', 'Resolved', 'Still failing', 'Share', 'Rate if closed (%)', 'Stars if closed'].join('\t'));
+    m.rows.forEach(function (r) { L.push([r.label, r.today, r.resolved, r.still, Math.round(r.share * 100) + '%', r.closedRate == null ? '' : r.closedRate.toFixed(2), r.closedStars || ''].join('\t')); });
+    return L.join('\n');
+  }
+  function exportFallback(why) {
+    var text = tsv(lastModel);
+    $('exportMsg').textContent = why + ' Copy the table below and paste it into Excel.';
+    var box = $('copyBox'); box.value = text; box.hidden = false;
+    box.scrollIntoView({ block: 'center' });
+  }
+  $('export').addEventListener('click', function () {
+    if (!lastModel) return;
+    var name = ($('payor').value.trim() || 'payor').replace(/[^A-Za-z0-9_-]+/g, '_');
+    var filename = 'SUPD_' + name + '_' + ($('year').value || 'year') + '.xlsx';
+    var bytes;
+    try { bytes = C.buildXlsx(lastModel, lastTalk); } catch (e) { exportFallback('The Excel file could not be built.'); return; }
+    if (!dl) { exportFallback('Downloads are not available in this view.'); return; }
+    var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    dl.save({ filename: filename, data: blob }).then(function () {
+      $('exportMsg').textContent = 'Saved ' + filename + '. Open it in Excel and click Enable Editing if prompted. Yellow cells are inputs and recalculate.';
+    }, function () {
+      exportFallback('The download did not complete.');
+    });
+  });
+
+  refreshSaved();
+})();
+
+</script>
+</body>
+</html>
