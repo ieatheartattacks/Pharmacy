@@ -185,6 +185,8 @@ textarea { width: 100%; font-family: var(--mono); font-size: 12px; min-height: 1
     <div id="savedRow" class="field" hidden>
       <label for="saved">Saved payors</label>
       <select id="saved"></select>
+      <small>Saved on this device and browser only. Type a payor name and cut points below, then click Start modeling to save a new one.</small>
+      <button id="delSaved" class="link" type="button">Delete the selected saved payor</button>
     </div>
 
     <div class="grid2">
@@ -456,21 +458,106 @@ var SUPDCore = (function () {
   }
 
   /* ---------------- XLSX writer (no dependencies) ---------------- */
+  var NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  var NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   function colIdx(l) { var n = 0; for (var i = 0; i < l.length; i++) n = n * 26 + (l.charCodeAt(i) - 64); return n; }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function sheetXml(grid, widths) {
+
+  /* style registry */
+  var FONTS = [
+    '<font><sz val="11"/><color rgb="FF18282C"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="11"/><color rgb="FF18282C"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="20"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>',
+    '<font><i/><sz val="10"/><color rgb="FF5A6B70"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="24"/><color rgb="FF0E6B6B"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="12"/><color rgb="FF0E6B6B"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="16"/><color rgb="FFB7791F"/><name val="Calibri"/></font>',
+    '<font><sz val="10"/><color rgb="FF5A6B70"/><name val="Calibri"/></font>',
+    '<font><sz val="11"/><color rgb="FFDDEBEA"/><name val="Calibri"/></font>'
+  ];
+  var FILLS = [
+    '<fill><patternFill patternType="none"/></fill>',
+    '<fill><patternFill patternType="gray125"/></fill>',
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF0E6B6B"/><bgColor indexed="64"/></patternFill></fill>',
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF4CC"/><bgColor indexed="64"/></patternFill></fill>',
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFEAF1F0"/><bgColor indexed="64"/></patternFill></fill>'
+  ];
+  var BORDERS = [
+    '<border><left/><right/><top/><bottom/><diagonal/></border>',
+    '<border><left style="thin"><color rgb="FFD8DFDD"/></left><right style="thin"><color rgb="FFD8DFDD"/></right><top style="thin"><color rgb="FFD8DFDD"/></top><bottom style="thin"><color rgb="FFD8DFDD"/></bottom><diagonal/></border>',
+    '<border><left/><right/><top/><bottom style="medium"><color rgb="FF0E6B6B"/></bottom><diagonal/></border>'
+  ];
+  var NUMFMTS = '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.00&quot;%&quot;"/></numFmts>';
+  // name: [font, fill, border, numFmt, horizontal, vertical, wrap]
+  var XFDEF = [
+    ['default', 0, 0, 0, 0],
+    ['bold', 1, 0, 0, 0],
+    ['hdr', 2, 2, 1, 0, 'center', 'center', 1],
+    ['title', 3, 2, 0, 0, 'left', 'center'],
+    ['subtitle', 9, 2, 0, 0, 'left', 'center'],
+    ['section', 6, 0, 2, 0, 'left', 'center'],
+    ['note', 4, 0, 0, 0, 'left', 'top', 1],
+    ['text', 0, 0, 1, 0, 'left', 'center'],
+    ['textB', 1, 0, 1, 0, 'left', 'center'],
+    ['int', 0, 0, 1, 1, 'right', 'center'],
+    ['intB', 1, 0, 1, 1, 'right', 'center'],
+    ['dec', 0, 0, 1, 2, 'right', 'center'],
+    ['pctPts', 0, 0, 1, 164, 'right', 'center'],
+    ['pct0', 0, 0, 1, 9, 'right', 'center'],
+    ['cellC', 0, 0, 1, 0, 'center', 'center'],
+    ['inText', 0, 3, 1, 0, 'left', 'center'],
+    ['inInt', 0, 3, 1, 1, 'right', 'center'],
+    ['inDec', 0, 3, 1, 2, 'right', 'center'],
+    ['tileLabel', 8, 4, 0, 0, 'center', 'center', 1],
+    ['tileBig', 5, 4, 0, 164, 'center', 'center'],
+    ['tileStars', 7, 4, 0, 0, 'center', 'center'],
+    ['tileSub', 8, 4, 0, 0, 'center', 'center'],
+    ['wrap', 0, 0, 0, 0, 'left', 'top', 1]
+  ];
+  var ST = {};
+  XFDEF.forEach(function (d, i) { ST[d[0]] = i; });
+  function stylesXml() {
+    var xfs = XFDEF.map(function (d) {
+      var al = d[5] ? '<alignment horizontal="' + d[5] + '" vertical="' + d[6] + '"' + (d[7] ? ' wrapText="1"' : '') + '/>' : '';
+      return '<xf numFmtId="' + d[4] + '" fontId="' + d[1] + '" fillId="' + d[2] + '" borderId="' + d[3] + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"' + (al ? ' applyAlignment="1">' + al + '</xf>' : '/>');
+    }).join('');
+    var dxfs = '<dxfs count="2">' +
+      '<dxf><font><b/><color rgb="FF1D7A45"/></font><fill><patternFill><bgColor rgb="FFDDF2E3"/></patternFill></fill></dxf>' +
+      '<dxf><font><b/><color rgb="FF8F5A00"/></font><fill><patternFill><bgColor rgb="FFFDEBD0"/></patternFill></fill></dxf></dxfs>';
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="' + NS_MAIN + '">' + NUMFMTS +
+      '<fonts count="' + FONTS.length + '">' + FONTS.join('') + '</fonts><fills count="' + FILLS.length + '">' + FILLS.join('') + '</fills>' +
+      '<borders count="' + BORDERS.length + '">' + BORDERS.join('') + '</borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="' + XFDEF.length + '">' + xfs + '</cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' + dxfs + '</styleSheet>';
+  }
+  var CF_STATUS = function (sq, prio) {
+    return '<conditionalFormatting sqref="' + sq + '"><cfRule type="cellIs" dxfId="0" priority="' + prio + '" operator="equal"><formula>"Met"</formula></cfRule>' +
+      '<cfRule type="cellIs" dxfId="1" priority="' + (prio + 1) + '" operator="equal"><formula>"Not met"</formula></cfRule></conditionalFormatting>';
+  };
+  var CF_BAR = function (sq, prio) {
+    return '<conditionalFormatting sqref="' + sq + '"><cfRule type="dataBar" priority="' + prio + '"><dataBar><cfvo type="num" val="0"/><cfvo type="num" val="1"/><color rgb="FF5FB3AE"/></dataBar></cfRule></conditionalFormatting>';
+  };
+
+  function sheetXml(sh) {
     var rows = {};
-    Object.keys(grid).forEach(function (a) {
-      var mm = /^([A-Z]+)(\d+)$/.exec(a);
-      var r = parseInt(mm[2], 10);
-      (rows[r] = rows[r] || []).push({ col: mm[1], a: a, c: grid[a] });
+    Object.keys(sh.grid).forEach(function (a) {
+      var mm = /^([A-Z]+)(\d+)$/.exec(a), r = parseInt(mm[2], 10);
+      (rows[r] = rows[r] || []).push({ col: mm[1], a: a, c: sh.grid[a] });
     });
-    var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
-    x += '<cols>' + widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>';
-    Object.keys(rows).map(Number).sort(function (a, b) { return a - b; }).forEach(function (r) {
-      x += '<row r="' + r + '">';
+    var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="' + NS_MAIN + '" xmlns:r="' + NS_R + '">';
+    x += '<sheetPr><tabColor rgb="' + (sh.tab || 'FF0E6B6B') + '"/>' + (sh.fit ? '<pageSetUpPr fitToPage="1"/>' : '') + '</sheetPr>';
+    x += '<sheetViews><sheetView showGridLines="0"' + (sh.selected ? ' tabSelected="1"' : '') + ' workbookViewId="0"/></sheetViews>';
+    x += '<sheetFormatPr defaultRowHeight="18" customHeight="1"/>';
+    x += '<cols>' + sh.widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>';
+    var allRows = Object.keys(rows).map(Number);
+    Object.keys(sh.heights || {}).forEach(function (r) { if (allRows.indexOf(+r) < 0) { rows[+r] = []; allRows.push(+r); } });
+    allRows.sort(function (a, b) { return a - b; }).forEach(function (r) {
+      var ht = (sh.heights || {})[r];
+      x += '<row r="' + r + '"' + (ht ? ' ht="' + ht + '" customHeight="1"' : '') + '>';
       rows[r].sort(function (p, q) { return colIdx(p.col) - colIdx(q.col); }).forEach(function (e) {
-        var c = e.c, s = c.s ? ' s="' + c.s + '"' : '';
+        var c = e.c, si = ST[c.s || 'default'], s = ' s="' + si + '"';
         if (c.f != null) {
           if (typeof c.v === 'number') x += '<c r="' + e.a + '"' + s + '><f>' + esc(c.f) + '</f><v>' + c.v + '</v></c>';
           else x += '<c r="' + e.a + '"' + s + ' t="str"><f>' + esc(c.f) + '</f><v>' + esc(c.v == null ? '' : c.v) + '</v></c>';
@@ -484,23 +571,15 @@ var SUPDCore = (function () {
       });
       x += '</row>';
     });
-    return x + '</sheetData></worksheet>';
+    x += '</sheetData>';
+    if (sh.merges && sh.merges.length) x += '<mergeCells count="' + sh.merges.length + '">' + sh.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>';
+    x += sh.cf || '';
+    x += sh.dv || '';
+    x += '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>';
+    x += '<pageSetup orientation="landscape"' + (sh.fit ? ' fitToWidth="1" fitToHeight="0"' : '') + '/>';
+    if (sh.drawing) x += '<drawing r:id="rId1"/>';
+    return x + '</worksheet>';
   }
-  var STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>' +
-    '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0E6B6B"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF4CC"/><bgColor indexed="64"/></patternFill></fill></fills>' +
-    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
-    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="8">' +
-    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
-    '<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
-    '<xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
-    '<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/>' +
-    '<xf numFmtId="2" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/>' +
-    '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
-    '<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
-    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
   var crcTable = (function () {
     var t = [], c, n, k;
@@ -537,112 +616,225 @@ var SUPDCore = (function () {
     return out;
   }
 
+  function chartXml(catRef, valRef, cats, vals, title) {
+    var A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+    var cat = '<c:strCache><c:ptCount val="' + cats.length + '"/>' + cats.map(function (t, i) { return '<c:pt idx="' + i + '"><c:v>' + esc(t) + '</c:v></c:pt>'; }).join('') + '</c:strCache>';
+    var val = '<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="' + vals.length + '"/>' + vals.map(function (t, i) { return '<c:pt idx="' + i + '"><c:v>' + t + '</c:v></c:pt>'; }).join('') + '</c:numCache>';
+    var tx = '<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1000"><a:solidFill><a:srgbClr val="18282C"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>';
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="' + A + '" xmlns:r="' + NS_R + '">' +
+      '<c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="en-US" sz="1200" b="1"><a:solidFill><a:srgbClr val="0E6B6B"/></a:solidFill></a:rPr><a:t>' + esc(title) + '</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>' +
+      '<c:autoTitleDeleted val="0"/><c:plotArea><c:layout/><c:barChart><c:barDir val="bar"/><c:grouping val="clustered"/><c:varyColors val="0"/>' +
+      '<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>Still failing</c:v></c:tx><c:spPr><a:solidFill><a:srgbClr val="0E6B6B"/></a:solidFill></c:spPr><c:invertIfNegative val="0"/>' +
+      '<c:dLbls><c:spPr><a:noFill/></c:spPr>' + tx + '<c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>' +
+      '<c:cat><c:strRef><c:f>' + catRef + '</c:f>' + cat + '</c:strRef></c:cat><c:val><c:numRef><c:f>' + valRef + '</c:f>' + val + '</c:numRef></c:val></c:ser>' +
+      '<c:gapWidth val="50"/><c:axId val="111111"/><c:axId val="222222"/></c:barChart>' +
+      '<c:catAx><c:axId val="111111"/><c:scaling><c:orientation val="maxMin"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:solidFill><a:srgbClr val="D8DFDD"/></a:solidFill></a:ln></c:spPr>' + tx + '<c:crossAx val="222222"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>' +
+      '<c:valAx><c:axId val="222222"/><c:scaling><c:orientation val="minMax"/><c:min val="0"/></c:scaling><c:delete val="1"/><c:axPos val="t"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="111111"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>' +
+      '</c:plotArea><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>' +
+      '<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="D8DFDD"/></a:solidFill></a:ln></c:spPr></c:chartSpace>';
+  }
+  function drawingXml(c1, r1, c2, r2) {
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
+      '<xdr:twoCellAnchor><xdr:from><xdr:col>' + c1 + '</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>' + r1 + '</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>' + c2 + '</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>' + r2 + '</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>' +
+      '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Still failing by reason"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
+      '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="' + NS_R + '" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>';
+  }
+
   function buildXlsx(m, talkLines) {
-    var e = m.eff, cfg = m.cfg, S = m.steps;
-    var TOL = '0.000000001';
-    function starF(nE, dE, pre) {
-      pre = pre || '';
-      var t = ['B7', 'B8', 'B9', 'B10'].map(function (c) { return '(' + nE + '*100>=(' + pre + '$' + c[0] + '$' + c.slice(1) + '-' + pre + '$B$12)*' + dE + '-' + TOL + ')'; });
+    talkLines = talkLines || [];
+    var e = m.eff, cfg = m.cfg, S = m.steps, TOL = '0.000000001';
+    function mk() {
+      var g = {};
+      return { g: g,
+        P: function (a, v, s) { g[a] = { v: v, s: s || 'default' }; },
+        F: function (a, f, v, s) { g[a] = { f: f, v: v, s: s || 'default' }; } };
+    }
+    function starF(nE, dE) {
+      var t = ['$B$7', '$B$8', '$B$9', '$B$10'].map(function (c) { return '(' + nE + '*100>=(' + c + '-$B$12)*' + dE + '-' + TOL + ')'; });
       return 'IF(' + dE + '<=0,"",1+' + t.join('+') + ')';
     }
-    var g = {}, P = function (a, v, s) { g[a] = { v: v, s: s || 0 }; }, F = function (a, f, v, s) { g[a] = { f: f, v: v, s: s || 0 }; };
-    P('A1', 'SUPD Star Calculator', 6);
-    P('A2', 'Payor'); P('B2', e.payor, 4);
-    P('A3', 'Measurement year'); P('B3', e.year === '' ? '' : (isFinite(+e.year) ? +e.year : e.year), 4);
-    P('A4', 'Yellow cells are inputs. Everything else recalculates when you change them.');
-    P('A6', 'Cut points (minimum rate, %)', 2); P('B6', '', 2);
-    ['2 stars', '3 stars', '4 stars', '5 stars'].forEach(function (l, i) { P('A' + (7 + i), l); P('B' + (7 + i), e.cuts[i], 5); });
-    P('A11', 'Round rate to whole percent first? (Yes or No)'); P('B11', e.roundWhole ? 'Yes' : 'No', 4);
-    F('B12', 'IF(B11="Yes",0.5,0)', e.roundWhole ? 0.5 : 0, 3); P('A12', 'Cut point adjustment');
-    P('A14', 'Payor report today', 2); P('B14', '', 2);
-    P('A15', 'Denominator'); P('B15', e.D, 4);
-    P('A16', 'Numerator'); P('B16', e.N, 4);
-    P('A18', 'Exclusion (pending removal)', 2); P('B18', '', 2);
-    P('A19', 'Failing patients with an exclusion submitted'); P('B19', e.Eg, 4);
-    P('A20', 'Expected to be accepted (%)'); P('B20', e.acc, 4);
-    P('A22', 'Recent statin fills', 2); P('B22', '', 2);
-    P('A23', 'Patients with a recent fill not yet counted'); P('B23', e.R, 4);
-    P('A24', 'Expected to post by year end (%)'); P('B24', e.fil, 4);
-    P('A26', 'Why patients are failing', 2); P('B26', 'Patients', 2); P('C26', 'Converting by year end', 2);
-    var RS2 = ['Adherence', 'Declined', 'Obesity', 'Other', 'Therapy_Gap'];
-    RS2.forEach(function (k, i) { P('A' + (27 + i), LABEL[k]); P('B' + (27 + i), e.reasons[k].n, 4); P('C' + (27 + i), e.reasons[k].c, 4); });
-    P('A32', 'Not yet assigned a reason (calculated)');
-    F('B32', 'MAX(0,(B15-B16)-B19-B23-SUM(B27:B31))', e.unsorted, 0);
 
-    P('E6', 'Step', 2); P('F6', 'Denominator', 2); P('G6', 'Numerator', 2); P('H6', 'Rate (%)', 2); P('I6', 'Change (pts)', 2); P('J6', 'Stars', 2);
+    /* ---------- Model sheet ---------- */
+    var M = mk(), P = M.P, F = M.F;
+    P('A1', 'SUPD Star Calculator: Model', 'title');
+    for (var cI = 1; cI < 11; cI++) P(String.fromCharCode(65 + cI) + '1', '', 'title');
+    P('A2', 'Payor', 'textB'); P('B2', e.payor, 'inText');
+    P('A3', 'Measurement year', 'textB'); P('B3', e.year === '' ? '' : (isFinite(+e.year) ? +e.year : e.year), 'inText');
+    P('A4', 'Yellow cells are inputs. Everything else recalculates when you change them.', 'note');
+    P('A6', 'Cut points (minimum rate, %)', 'hdr'); P('B6', '', 'hdr');
+    ['2 stars', '3 stars', '4 stars', '5 stars'].forEach(function (l, i) { P('A' + (7 + i), l, 'text'); P('B' + (7 + i), e.cuts[i], 'inDec'); });
+    P('A11', 'Round rate to whole percent first? (Yes or No)', 'text'); P('B11', e.roundWhole ? 'Yes' : 'No', 'inText');
+    P('A12', 'Cut point adjustment', 'text'); F('B12', 'IF(B11="Yes",0.5,0)', e.roundWhole ? 0.5 : 0, 'dec');
+    P('A14', 'Payor report today', 'hdr'); P('B14', '', 'hdr');
+    P('A15', 'Denominator', 'text'); P('B15', e.D, 'inInt');
+    P('A16', 'Numerator', 'text'); P('B16', e.N, 'inInt');
+    P('A18', 'Exclusion (pending removal)', 'hdr'); P('B18', '', 'hdr');
+    P('A19', 'Failing patients with an exclusion submitted', 'text'); P('B19', e.Eg, 'inInt');
+    P('A20', 'Expected to be accepted (%)', 'text'); P('B20', e.acc, 'inInt');
+    P('A22', 'Recent statin fills', 'hdr'); P('B22', '', 'hdr');
+    P('A23', 'Patients with a recent fill not yet counted', 'text'); P('B23', e.R, 'inInt');
+    P('A24', 'Expected to post by year end (%)', 'text'); P('B24', e.fil, 'inInt');
+    P('A26', 'Why patients are failing', 'hdr'); P('B26', 'Patients', 'hdr'); P('C26', 'Converting by year end', 'hdr');
+    var RS2 = ['Adherence', 'Declined', 'Obesity', 'Other', 'Therapy_Gap'];
+    RS2.forEach(function (k, i) { P('A' + (27 + i), LABEL[k], 'text'); P('B' + (27 + i), e.reasons[k].n, 'inInt'); P('C' + (27 + i), e.reasons[k].c, 'inInt'); });
+    P('A32', 'Not yet assigned a reason (calculated)', 'text');
+    F('B32', 'MAX(0,(B15-B16)-B19-B23-SUM(B27:B31))', e.unsorted, 'int');
+
+    ['Step', 'Denominator', 'Numerator', 'Rate (%)', 'Change (pts)', 'Stars'].forEach(function (t, i) { P(String.fromCharCode(69 + i) + '6', t, 'hdr'); });
     var fS = ['B15', 'B15-ROUND(B19*B20/100,0)', 'F8', 'F9'];
     var gS = ['B16', 'G7', 'G8+ROUND(B23*B24/100,0)', 'G9+SUM(C27:C31)'];
+    var stepStars = [];
     S.forEach(function (st, i) {
       var r = 7 + i, rate = rateOf(st.N, st.D), prev = i > 0 ? rateOf(S[i - 1].N, S[i - 1].D) : null;
-      P('E' + r, st.k);
-      F('F' + r, fS[i], st.D); F('G' + r, gS[i], st.N);
-      F('H' + r, 'IF(F' + r + '>0,G' + r + '/F' + r + '*100,"")', rate == null ? '' : rate, 3);
-      if (i > 0) F('I' + r, 'IF(AND(ISNUMBER(H' + r + '),ISNUMBER(H' + (r - 1) + ')),H' + r + '-H' + (r - 1) + ',"")', rate == null || prev == null ? '' : rate - prev, 3);
-      var s = starsOf(cfg, st.N, st.D);
-      F('J' + r, starF('G' + r, 'F' + r), s == null ? '' : s);
+      P('E' + r, st.k, 'text');
+      F('F' + r, fS[i], st.D, 'int'); F('G' + r, gS[i], st.N, 'int');
+      F('H' + r, 'IF(F' + r + '>0,G' + r + '/F' + r + '*100,"")', rate == null ? '' : rate, 'pctPts');
+      if (i > 0) F('I' + r, 'IF(AND(ISNUMBER(H' + r + '),ISNUMBER(H' + (r - 1) + ')),H' + r + '-H' + (r - 1) + ',"")', rate == null || prev == null ? '' : rate - prev, 'dec');
+      else P('I' + r, '', 'dec');
+      var s = starsOf(cfg, st.N, st.D); stepStars.push(s == null ? '' : s);
+      F('J' + r, starF('G' + r, 'F' + r), s == null ? '' : s, 'cellC');
     });
 
-    P('E13', 'Star level', 2); P('F13', 'Cut (%)', 2); P('G13', 'Effective cut (%)', 2); P('H13', 'Status', 2); P('I13', 'Patients to add', 2); P('J13', 'Or exclusions accepted', 2); P('K13', 'Cushion', 2);
-    var sc = S[3];
+    ['Star level', 'Cut (%)', 'Effective cut (%)', 'Status', 'Patients to add', 'Or exclusions accepted', 'Cushion'].forEach(function (t, i) { P(String.fromCharCode(69 + i) + '13', t, 'hdr'); });
+    var sc = S[3], needs = [];
     e.cuts.forEach(function (c, i) {
       var r = 14 + i, met = meets(cfg, sc.N, sc.D, c);
-      P('E' + r, (i + 2) + ' stars');
-      F('F' + r, 'B' + (7 + i), c, 3);
-      F('G' + r, 'F' + r + '-$B$12', thr(cfg, c), 3);
-      F('H' + r, 'IF($F$10<=0,"",IF($G$10*100>=G' + r + '*$F$10-' + TOL + ',"Met","Not met"))', sc.D <= 0 ? '' : (met ? 'Met' : 'Not met'));
+      P('E' + r, (i + 2) + ' stars', 'text');
+      F('F' + r, 'B' + (7 + i), c, 'pctPts');
+      F('G' + r, 'F' + r + '-$B$12', thr(cfg, c), 'pctPts');
+      var stat = sc.D <= 0 ? '' : (met ? 'Met' : 'Not met');
+      F('H' + r, 'IF($F$10<=0,"",IF($G$10*100>=G' + r + '*$F$10-' + TOL + ',"Met","Not met"))', stat, 'cellC');
       var addRaw = 'MAX(0,ROUNDUP(G' + r + '*$F$10/100-$G$10-' + TOL + ',0))';
-      var addV = sc.D <= 0 ? '' : (met ? 0 : (needAdd(cfg, c, sc.N, sc.D) > sc.D - sc.N ? 'Not reachable' : needAdd(cfg, c, sc.N, sc.D)));
-      F('I' + r, 'IF($F$10<=0,"",IF(H' + r + '="Met",0,IF(' + addRaw + '>$F$10-$G$10,"Not reachable",' + addRaw + ')))', addV);
+      var addN = needAdd(cfg, c, sc.N, sc.D);
+      var addV = sc.D <= 0 ? '' : (met ? 0 : (addN > sc.D - sc.N ? 'Not reachable' : addN));
+      F('I' + r, 'IF($F$10<=0,"",IF(H' + r + '="Met",0,IF(' + addRaw + '>$F$10-$G$10,"Not reachable",' + addRaw + ')))', addV, 'cellC');
       var keep = 'ROUNDDOWN($G$10*100/G' + r + '+' + TOL + ',0)';
       var nx = needExcl(cfg, c, sc.N, sc.D);
       var exV = sc.D <= 0 ? '' : (met ? 0 : (nx == null ? 'Not reachable' : nx));
-      F('J' + r, 'IF($F$10<=0,"",IF(H' + r + '="Met",0,IF(' + keep + '<1,"Not reachable",$F$10-' + keep + ')))', exV);
-      F('K' + r, 'IF(H' + r + '="Met",MAX(0,ROUNDDOWN($G$10-G' + r + '*$F$10/100-' + 0 + '+' + TOL + ',0)),"")', met ? cushion(cfg, c, sc.N, sc.D) : '');
+      F('J' + r, 'IF($F$10<=0,"",IF(H' + r + '="Met",0,IF(' + keep + '<1,"Not reachable",$F$10-' + keep + ')))', exV, 'cellC');
+      var cuV = met ? cushion(cfg, c, sc.N, sc.D) : '';
+      F('K' + r, 'IF(H' + r + '="Met",MAX(0,ROUNDDOWN($G$10-G' + r + '*$F$10/100+' + TOL + ',0)),"")', cuV, 'cellC');
+      needs.push({ stat: stat, add: addV, ex: exV, cu: cuV });
     });
-    // fix cushion formula precisely: N - thr*D/100
-    for (var i2 = 0; i2 < 4; i2++) {
-      var r2 = 14 + i2, c2 = e.cuts[i2];
-      g['K' + r2].f = 'IF(H' + r2 + '="Met",MAX(0,ROUNDDOWN($G$10-G' + r2 + '*$F$10/100+' + TOL + ',0)),"")';
-    }
+    var modelSheet = {
+      grid: M.g, widths: [46, 14, 22, 3, 28, 14, 18, 16, 20, 22, 12], tab: 'FF5A6B70',
+      merges: ['A1:K1', 'A4:C4'], heights: { 1: 30, 4: 30 },
+      cf: CF_STATUS('H14:H17', 1),
+      dv: '<dataValidations count="2"><dataValidation type="list" allowBlank="0" showErrorMessage="1" errorTitle="Yes or No" error="Enter Yes or No." sqref="B11"><formula1>"Yes,No"</formula1></dataValidation>' +
+        '<dataValidation type="decimal" operator="between" allowBlank="0" showErrorMessage="1" errorTitle="Percent" error="Enter a number from 0 to 100." sqref="B20 B24"><formula1>0</formula1><formula2>100</formula2></dataValidation></dataValidations>'
+    };
 
-    // Gap reasons sheet
-    var h = {}, HP = function (a, v, s) { h[a] = { v: v, s: s || 0 }; }, HF = function (a, f, v, s) { h[a] = { f: f, v: v, s: s || 0 }; };
-    ['Reason', 'Patients today', 'Resolved by year end', 'Still failing at year end', 'Share of year-end gap', 'Rate if closed (%)', 'Stars if closed'].forEach(function (t, i) { HP(String.fromCharCode(65 + i) + '1', t, 2); });
+    /* ---------- Gap reasons sheet ---------- */
+    var H = mk();
+    ['Reason', 'Patients today', 'Resolved by year end', 'Still failing at year end', 'Share of year-end gap', 'Rate if closed (%)', 'Stars if closed'].forEach(function (t, i) { H.P(String.fromCharCode(65 + i) + '1', t, 'hdr'); });
     var srcB = ['Model!B19', 'Model!B27', 'Model!B28', 'Model!B29', 'Model!B30', 'Model!B31'];
     var srcC = ['ROUND(Model!B19*Model!B20/100,0)', 'Model!C27', 'Model!C28', 'Model!C29', 'Model!C30', 'Model!C31'];
     m.rows.forEach(function (r, i) {
       var rr = 2 + i;
-      HP('A' + rr, r.label);
-      HF('B' + rr, srcB[i], r.today);
-      HF('C' + rr, srcC[i], r.resolved);
-      HF('D' + rr, 'B' + rr + '-C' + rr, r.still);
-      HF('E' + rr, 'IF($D$8>0,D' + rr + '/$D$8,0)', r.share, 7);
+      H.P('A' + rr, r.label, 'text');
+      H.F('B' + rr, srcB[i], r.today, 'int');
+      H.F('C' + rr, srcC[i], r.resolved, 'int');
+      H.F('D' + rr, 'B' + rr + '-C' + rr, r.still, 'int');
+      H.F('E' + rr, 'IF($D$8>0,D' + rr + '/$D$8,0)', r.share, 'pct0');
       var nE = r.kind === 'excl' ? 'Model!$G$10' : '(Model!$G$10+D' + rr + ')';
       var dE = r.kind === 'excl' ? '(Model!$F$10-D' + rr + ')' : 'Model!$F$10';
-      HF('F' + rr, 'IF(' + dE + '>0,' + nE + '/' + dE + '*100,"")', r.closedRate == null ? '' : r.closedRate, 3);
+      H.F('F' + rr, 'IF(' + dE + '>0,' + nE + '/' + dE + '*100,"")', r.closedRate == null ? '' : r.closedRate, 'pctPts');
       var terms = ['$B$7', '$B$8', '$B$9', '$B$10'].map(function (c) { return '(' + nE + '*100>=(Model!' + c + '-Model!$B$12)*' + dE + '-' + TOL + ')'; });
-      HF('G' + rr, 'IF(' + dE + '<=0,"",1+' + terms.join('+') + ')', r.closedStars == null ? '' : r.closedStars);
+      H.F('G' + rr, 'IF(' + dE + '<=0,"",1+' + terms.join('+') + ')', r.closedStars == null ? '' : r.closedStars, 'cellC');
     });
-    HP('A8', 'Total', 1);
     var tot = { B: 0, C: 0, D: 0 };
     m.rows.forEach(function (r) { tot.B += r.today; tot.C += r.resolved; tot.D += r.still; });
-    HF('B8', 'SUM(B2:B7)', tot.B, 1); HF('C8', 'SUM(C2:C7)', tot.C, 1); HF('D8', 'SUM(D2:D7)', tot.D, 1);
-    HP('A10', 'Talking points', 1);
-    (talkLines || []).forEach(function (t, i) { HP('A' + (11 + i), t); });
-    HP('A' + (12 + (talkLines || []).length), 'Patients still failing who have no reason assigned are not listed above. Rate if closed: for Exclusion, the still-failing patients are removed from the denominator. For every other row, they are added to the numerator. All other rows stay as projected.');
+    H.P('A8', 'Total listed', 'textB');
+    H.F('B8', 'SUM(B2:B7)', tot.B, 'intB'); H.F('C8', 'SUM(C2:C7)', tot.C, 'intB'); H.F('D8', 'SUM(D2:D7)', tot.D, 'intB');
+    H.P('E8', '', 'textB'); H.P('F8', '', 'textB'); H.P('G8', '', 'textB');
+    H.P('A10', 'Patients still failing who have no reason assigned are not listed above. Rate if closed: for Exclusion, the still-failing patients are removed from the denominator. For every other row, they are added to the numerator. All other rows stay as projected.', 'note');
+    var gapSheet = { grid: H.g, widths: [26, 16, 20, 24, 22, 18, 16], tab: 'FF5A6B70', merges: ['A10:G10'], heights: { 1: 32, 10: 44 }, cf: CF_BAR('E2:E7', 1) };
 
-    var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
+    /* ---------- Summary sheet ---------- */
+    var Y = mk(), YP = Y.P, YF = Y.F;
+    var title = (e.payor || 'Payor') + (e.year !== '' ? ' ' + e.year : '');
+    YP('B1', 'SUPD Star Calculator', 'title'); ['C', 'D', 'E', 'F', 'G', 'H'].forEach(function (c) { YP(c + '1', '', 'title'); });
+    YF('B2', 'Model!B2&" "&Model!B3&"   |   Statin Use in Persons with Diabetes"', title + '   |   Statin Use in Persons with Diabetes', 'subtitle');
+    ['C', 'D', 'E', 'F', 'G', 'H'].forEach(function (c) { YP(c + '2', '', 'subtitle'); });
+    var tiles = [['B', 'C', 'Reported today', 7], ['D', 'E', 'Projected, no outreach', 9], ['F', 'G', 'With converting patients', 10]];
+    tiles.forEach(function (t) {
+      var st = S[t[3] - 7], rate = rateOf(st.N, st.D), stars = stepStars[t[3] - 7];
+      YP(t[0] + '4', t[2], 'tileLabel'); YP(t[1] + '4', '', 'tileLabel');
+      YF(t[0] + '5', 'Model!H' + t[3], rate == null ? '' : rate, 'tileBig'); YP(t[1] + '5', '', 'tileBig');
+      var glyph = stars === '' ? '' : new Array(stars + 1).join('★') + new Array(6 - stars).join('☆') + '  ' + stars + (stars === 1 ? ' star' : ' stars');
+      YF(t[0] + '6', 'IF(Model!J' + t[3] + '="","",REPT("★",Model!J' + t[3] + ')&REPT("☆",5-Model!J' + t[3] + ')&"  "&Model!J' + t[3] + '&IF(Model!J' + t[3] + '=1," star"," stars"))', glyph, 'tileStars'); YP(t[1] + '6', '', 'tileStars');
+      YF(t[0] + '7', 'Model!G' + t[3] + '&" / "&Model!F' + t[3], st.N + ' / ' + st.D, 'tileSub'); YP(t[1] + '7', '', 'tileSub');
+    });
+    YP('B9', 'What each star level takes', 'section'); ['C', 'D', 'E', 'F', 'G'].forEach(function (c) { YP(c + '9', '', 'section'); });
+    ['Star level', 'Cut point', 'Status', 'Patients to add', 'Or exclusions accepted', 'Cushion'].forEach(function (t, i) { YP(String.fromCharCode(66 + i) + '10', t, 'hdr'); });
+    e.cuts.forEach(function (c, i) {
+      var r = 11 + i, mr = 14 + i, nd = needs[i];
+      YF('B' + r, 'Model!E' + mr, (i + 2) + ' stars', 'textB');
+      YF('C' + r, 'Model!G' + mr, thr(cfg, c), 'pctPts');
+      YF('D' + r, 'Model!H' + mr, nd.stat, 'cellC');
+      YF('E' + r, 'Model!I' + mr, nd.add, 'cellC');
+      YF('F' + r, 'Model!J' + mr, nd.ex, 'cellC');
+      YF('G' + r, 'Model!K' + mr, nd.cu, 'cellC');
+    });
+    YP('B16', 'Why you may fall short', 'section'); ['C', 'D', 'E', 'F', 'G', 'H'].forEach(function (c) { YP(c + '16', '', 'section'); });
+    ['Reason', 'Today', 'Resolved', 'Still failing', 'Share', 'Rate if closed', 'Stars if closed'].forEach(function (t, i) { YP(String.fromCharCode(66 + i) + '17', t, 'hdr'); });
+    var cats = [], vals = [];
+    m.rows.forEach(function (r, i) {
+      var rr = 18 + i, gr = 2 + i;
+      YF('B' + rr, "'Gap reasons'!A" + gr, r.label, 'textB');
+      YF('C' + rr, "'Gap reasons'!B" + gr, r.today, 'int');
+      YF('D' + rr, "'Gap reasons'!C" + gr, r.resolved, 'int');
+      YF('E' + rr, "'Gap reasons'!D" + gr, r.still, 'int');
+      YF('F' + rr, "'Gap reasons'!E" + gr, r.share, 'pct0');
+      YF('G' + rr, "'Gap reasons'!F" + gr, r.closedRate == null ? '' : r.closedRate, 'pctPts');
+      YF('H' + rr, "'Gap reasons'!G" + gr, r.closedStars == null ? '' : r.closedStars, 'cellC');
+      cats.push(r.label); vals.push(r.still);
+    });
+    YP('B24', 'Total listed', 'textB');
+    YF('C24', "'Gap reasons'!B8", tot.B, 'intB'); YF('D24', "'Gap reasons'!C8", tot.C, 'intB'); YF('E24', "'Gap reasons'!D8", tot.D, 'intB');
+    ['F', 'G', 'H'].forEach(function (c) { YP(c + '24', '', 'textB'); });
+    var heights = { 1: 36, 2: 24, 4: 22, 5: 44, 6: 28, 7: 20, 9: 24, 10: 30, 16: 24, 17: 30 };
+    var merges = ['B1:H1', 'B2:H2', 'B4:C4', 'D4:E4', 'F4:G4', 'B5:C5', 'D5:E5', 'F5:G5', 'B6:C6', 'D6:E6', 'F6:G6', 'B7:C7', 'D7:E7', 'F7:G7'];
+    YP('B26', 'Talking points', 'section'); ['C', 'D', 'E', 'F', 'G', 'H'].forEach(function (c) { YP(c + '26', '', 'section'); });
+    heights[26] = 24;
+    talkLines.forEach(function (t, i) {
+      var rr = 27 + i;
+      YP('B' + rr, t, 'wrap'); merges.push('B' + rr + ':H' + rr); heights[rr] = t.length > 95 ? 36 : 22;
+    });
+    var noteRow = 28 + talkLines.length;
+    YP('B' + noteRow, 'Talking points are a snapshot from when this file was exported. The tables and chart recalculate from the Model sheet.', 'note');
+    merges.push('B' + noteRow + ':H' + noteRow); heights[noteRow] = 30;
+    var sumSheet = {
+      grid: Y.g, widths: [2, 24, 14, 14, 16, 18, 18, 16, 3, 12, 12, 12, 12, 12, 12, 12], tab: 'FF0E6B6B', selected: true, fit: true, drawing: true,
+      merges: merges, heights: heights, cf: CF_STATUS('D11:D14', 1) + CF_BAR('F18:F23', 3)
+    };
+
+    var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      [1, 2, 3].map(function (i) { return '<Override PartName="/xl/worksheets/sheet' + i + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' +
+      '<Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/></Types>';
     var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
-    var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Model" sheetId="1" r:id="rId1"/><sheet name="Gap reasons" sheetId="2" r:id="rId2"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
-    var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+    var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="' + NS_MAIN + '" xmlns:r="' + NS_R + '"><bookViews><workbookView activeTab="0"/></bookViews><sheets><sheet name="Summary" sheetId="1" r:id="rId1"/><sheet name="Model" sheetId="2" r:id="rId2"/><sheet name="Gap reasons" sheetId="3" r:id="rId3"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
+    var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      [1, 2, 3].map(function (i) { return '<Relationship Id="rId' + i + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + i + '.xml"/>'; }).join('') +
+      '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+    var sheet1Rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>';
+    var drawRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>';
     return zip([
       { name: '[Content_Types].xml', data: ct },
       { name: '_rels/.rels', data: rels },
       { name: 'xl/workbook.xml', data: wb },
       { name: 'xl/_rels/workbook.xml.rels', data: wbRels },
-      { name: 'xl/styles.xml', data: STYLES },
-      { name: 'xl/worksheets/sheet1.xml', data: sheetXml(g, [46, 14, 22, 3, 26, 14, 18, 16, 20, 22, 12]) },
-      { name: 'xl/worksheets/sheet2.xml', data: sheetXml(h, [26, 16, 20, 24, 20, 18, 16]) }
+      { name: 'xl/styles.xml', data: stylesXml() },
+      { name: 'xl/worksheets/sheet1.xml', data: sheetXml(sumSheet) },
+      { name: 'xl/worksheets/_rels/sheet1.xml.rels', data: sheet1Rels },
+      { name: 'xl/worksheets/sheet2.xml', data: sheetXml(modelSheet) },
+      { name: 'xl/worksheets/sheet3.xml', data: sheetXml(gapSheet) },
+      { name: 'xl/drawings/drawing1.xml', data: drawingXml(9, 3, 17, 24) },
+      { name: 'xl/drawings/_rels/drawing1.xml.rels', data: drawRels },
+      { name: 'xl/charts/chart1.xml', data: chartXml('Summary!$B$18:$B$23', 'Summary!$E$18:$E$23', cats, vals, 'Patients still failing at year end') }
     ]);
   }
 
@@ -655,7 +847,7 @@ var SUPDCore = (function () {
 (function () {
   var C = SUPDCore;
   var $ = function (id) { return document.getElementById(id); };
-  var cuts = [0, 0, 0, 0], roundWhole = false, lastSummary = '', lastModel = null, lastTalk = [], dl = null;
+  var fromExample = false, cuts = [0, 0, 0, 0], roundWhole = false, lastSummary = '', lastModel = null, lastTalk = [], dl = null;
 
   try {
     if (window.claude && window.claude.use) {
@@ -682,16 +874,28 @@ var SUPDCore = (function () {
   function refreshSaved() {
     var names = Object.keys(loadSaved()), sel = $('saved');
     sel.innerHTML = '';
-    var f = document.createElement('option'); f.value = ''; f.textContent = 'Choose a saved payor'; sel.appendChild(f);
+    var f = document.createElement('option'); f.value = ''; f.textContent = 'New payor (blank)'; sel.appendChild(f);
     names.forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
     $('savedRow').hidden = names.length === 0;
   }
   $('saved').addEventListener('change', function () {
     var s = loadSaved()[this.value];
-    if (!s) return;
+    if (!s) { clearSetup(); return; }
     $('payor').value = this.value; $('year').value = s.year || '';
     ['c2', 'c3', 'c4', 'c5'].forEach(function (id, i) { $(id).value = s.cuts[i]; });
     $('rounding').value = s.round ? 'whole' : 'none';
+  });
+
+  function clearSetup() {
+    $('payor').value = ''; $('year').value = '2026';
+    ['c2', 'c3', 'c4', 'c5'].forEach(function (id) { $(id).value = ''; });
+    $('rounding').value = 'none'; $('saved').value = '';
+  }
+  $('delSaved').addEventListener('click', function () {
+    var name = $('saved').value;
+    if (!name) return;
+    var s = loadSaved(); delete s[name]; storeSaved(s);
+    refreshSaved(); clearSetup();
   });
 
   /* setup */
@@ -708,7 +912,7 @@ var SUPDCore = (function () {
     if (err) return;
     cuts = v; roundWhole = $('rounding').value === 'whole';
     var name = $('payor').value.trim();
-    if (name) { var s = loadSaved(); s[name] = { cuts: v, round: roundWhole, year: $('year').value }; storeSaved(s); refreshSaved(); }
+    if (name && !fromExample) { var s = loadSaved(); s[name] = { cuts: v, round: roundWhole, year: $('year').value }; storeSaved(s); refreshSaved(); }
     $('setup').hidden = true; $('model').hidden = false;
     render(); window.scrollTo(0, 0);
   });
@@ -719,7 +923,9 @@ var SUPDCore = (function () {
     $('den').value = 240; $('num').value = 190; $('exG').value = 6; $('rf').value = 8;
     var ex = { Adherence: [12, 4], Declined: [8, 0], Obesity: [2, 0], Other: [3, 0], Therapy_Gap: [5, 2] };
     C.RS.forEach(function (k) { $('rn_' + k).value = ex[k][0]; $('rc_' + k).value = ex[k][1]; });
+    fromExample = true;
     $('go').click();
+    fromExample = false;
   });
 
   function pair(r, n) {
@@ -892,19 +1098,32 @@ var SUPDCore = (function () {
     var box = $('copyBox'); box.value = text; box.hidden = false;
     box.scrollIntoView({ block: 'center' });
   }
+  function anchorDownload(bytes, filename) {
+    var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  }
   $('export').addEventListener('click', function () {
     if (!lastModel) return;
     var name = ($('payor').value.trim() || 'payor').replace(/[^A-Za-z0-9_-]+/g, '_');
     var filename = 'SUPD_' + name + '_' + ($('year').value || 'year') + '.xlsx';
     var bytes;
     try { bytes = C.buildXlsx(lastModel, lastTalk); } catch (e) { exportFallback('The Excel file could not be built.'); return; }
-    if (!dl) { exportFallback('Downloads are not available in this view.'); return; }
-    var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    dl.save({ filename: filename, data: blob }).then(function () {
-      $('exportMsg').textContent = 'Saved ' + filename + '. Open it in Excel and click Enable Editing if prompted. Yellow cells are inputs and recalculate.';
-    }, function () {
-      exportFallback('The download did not complete.');
-    });
+    var done = 'Exported ' + filename + '. Open it in Excel and click Enable Editing if prompted. The Summary sheet is ready to read, and the yellow cells on the Model sheet recalculate.';
+    var hosted = !!(window.claude && window.claude.use);
+    if (dl) {
+      var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      dl.save({ filename: filename, data: blob }).then(function () { $('exportMsg').textContent = done; },
+        function () { exportFallback('The download did not complete.'); });
+    } else if (hosted) {
+      exportFallback('Downloads are not available in this view.');
+    } else {
+      try { anchorDownload(bytes, filename); $('exportMsg').textContent = done; }
+      catch (e) { exportFallback('Your browser blocked the download.'); }
+    }
   });
 
   refreshSaved();
