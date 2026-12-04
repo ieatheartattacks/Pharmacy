@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <title>Days Covered — PDC Calculator</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Calculates Proportion of Days Covered (PDC) for medication adherence from fill dates, days' supply, a measurement period, and hospital admissions, using the standard PQA/CMS overlap and inpatient-exclusion methodology.">
+<meta name="description" content="Calculates Proportion of Days Covered (PDC) for medication adherence from fill dates, days' supply, a measurement period, an index fill date, and hospital admissions, using the standard PQA/CMS methodology.">
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 
@@ -167,6 +167,12 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
+  }
+
+  .index-date-row {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
   }
 
   label {
@@ -492,7 +498,7 @@
   <header class="page">
     <div class="eyebrow">Medication adherence</div>
     <h1>Days Covered</h1>
-    <p class="dek">Enter a patient's fill dates and days' supply against a measurement period to get their Proportion of Days Covered (PDC) — the PQA/CMS standard used in Star Ratings, with overlapping early fills absorbed rather than double‑counted.</p>
+    <p class="dek">Enter a patient's fill dates and days' supply against a measurement period to get their Proportion of Days Covered (PDC) — the PQA/CMS standard used in Star Ratings, starting the calculation at the index fill date, with overlapping early fills absorbed rather than double‑counted.</p>
   </header>
 
   <section class="card">
@@ -522,6 +528,13 @@
         <input type="date" id="period-end">
       </div>
     </div>
+    <div class="period-row index-date-row">
+      <div>
+        <label for="index-date">Index fill date (optional)</label>
+        <input type="date" id="index-date">
+      </div>
+    </div>
+    <p class="ghost-note">PQA/CMS starts the PDC calculation at the patient's index fill — their first fill within the measurement period — not at the period start. Set it here to shorten the denominator accordingly; leave it blank to calculate from the period start date instead.</p>
   </section>
 
   <section class="card">
@@ -595,6 +608,7 @@
   const clearBtn = document.getElementById('clear-rows');
   const periodStart = document.getElementById('period-start');
   const periodEnd = document.getElementById('period-end');
+  const indexDateInput = document.getElementById('index-date');
   const resultsBody = document.getElementById('results-body');
   const mrnInput = document.getElementById('mrn-input');
   const medInput = document.getElementById('med-input');
@@ -655,6 +669,7 @@
   });
   periodStart.addEventListener('input', recalculate);
   periodEnd.addEventListener('input', recalculate);
+  indexDateInput.addEventListener('input', recalculate);
 
   // ---- hospital admissions ----
   function makeAdmissionRow(admitVal, dischargeVal) {
@@ -710,9 +725,11 @@
   }
 
   function recalculate() {
-    const sIso = periodStart.value, eIso = periodEnd.value;
-    const startDay = toDayNum(sIso);
+    const sIso = periodStart.value, eIso = periodEnd.value, idxIso = indexDateInput.value;
+    const rawPeriodStartDay = toDayNum(sIso);
     const endDay = toDayNum(eIso);
+    const indexDay = idxIso ? toDayNum(idxIso) : null;
+    const startDay = indexDay !== null ? indexDay : rawPeriodStartDay;
 
     const rawFills = [...fillsTable.children].map(row => {
       const dateIso = row.querySelector('.fill-date').value;
@@ -728,13 +745,23 @@
 
     const invalidAdmission = rawAdmissions.some(a => a.dischargeDay < a.admitDay);
 
-    if (startDay === null || endDay === null) {
+    if (rawPeriodStartDay === null || endDay === null) {
       resultsBody.innerHTML = `<p class="empty-state">Enter a measurement period start and end date to calculate PDC.</p>`;
       lastValidResult = null;
       return;
     }
-    if (endDay < startDay) {
+    if (endDay < rawPeriodStartDay) {
       resultsBody.innerHTML = `<div class="validation">End date must be on or after the start date.</div>`;
+      lastValidResult = null;
+      return;
+    }
+    if (indexDay !== null && indexDay < rawPeriodStartDay) {
+      resultsBody.innerHTML = `<div class="validation">The index fill date should be on or after the measurement period start date.</div>`;
+      lastValidResult = null;
+      return;
+    }
+    if (indexDay !== null && indexDay > endDay) {
+      resultsBody.innerHTML = `<div class="validation">The index fill date must be on or before the period end date.</div>`;
       lastValidResult = null;
       return;
     }
@@ -750,6 +777,8 @@
     }
 
     const periodLength = endDay - startDay + 1;
+    const nominalPeriodLength = endDay - rawPeriodStartDay + 1;
+    const daysBeforeIndex = startDay - rawPeriodStartDay;
     const covered = new Uint8Array(periodLength);
     const excluded = new Uint8Array(periodLength);
     let rawSum = 0;
@@ -820,7 +849,8 @@
     const result = {
       startDay, endDay, periodLength, effectivePeriodLength, status,
       daysCovered, daysExcluded, gapDays, pdc, adherent, overlapAbsorbed,
-      fills, detailRows, admissions
+      fills, detailRows, admissions,
+      rawPeriodStartDay, indexDay, nominalPeriodLength, daysBeforeIndex
     };
     lastValidResult = result;
     renderResults(result);
@@ -873,7 +903,11 @@
       </div>
 
       <div class="method-note">
+        ${r.indexDay !== null ? `
+        <p><b>${r.nominalPeriodLength}</b> raw days in the measurement period, minus <b>${r.daysBeforeIndex}</b> day${r.daysBeforeIndex === 1 ? '' : 's'} before the index fill date (${dayNumToLabel(r.indexDay)}), minus <b>${r.daysExcluded}</b> inpatient day${r.daysExcluded === 1 ? '' : 's'}, gives a denominator of <b>${r.effectivePeriodLength}</b>.</p>
+        ` : `
         <p><b>${r.periodLength}</b> raw days in the measurement period, minus <b>${r.daysExcluded}</b> inpatient day${r.daysExcluded === 1 ? '' : 's'}, gives a denominator of <b>${r.effectivePeriodLength}</b>.</p>
+        `}
         <p><b>${r.overlapAbsorbed}</b> day${r.overlapAbsorbed === 1 ? '' : 's'} of overlapping supply from early refills ${r.overlapAbsorbed === 1 ? 'was' : 'were'} absorbed rather than counted twice, per PQA/CMS methodology.</p>
       </div>
 
@@ -1052,8 +1086,12 @@
     const r = lastValidResult;
     patientLog.push({
       mrn, medication: med,
-      periodStartLabel: toMMDDYYYY(isoFromDayNum(r.startDay)),
+      periodStartLabel: toMMDDYYYY(isoFromDayNum(r.rawPeriodStartDay)),
       periodEndLabel: toMMDDYYYY(isoFromDayNum(r.endDay)),
+      indexDateLabel: r.indexDay !== null ? toMMDDYYYY(isoFromDayNum(r.indexDay)) : '',
+      calcStartLabel: toMMDDYYYY(isoFromDayNum(r.startDay)),
+      nominalPeriodLength: r.nominalPeriodLength,
+      daysBeforeIndex: r.daysBeforeIndex,
       rawPeriodLength: r.periodLength,
       periodLength: r.effectivePeriodLength,
       effectivePeriodLength: r.effectivePeriodLength,
@@ -1105,7 +1143,10 @@
         Medication: e.medication,
         'Period Start': e.periodStartLabel,
         'Period End': e.periodEndLabel,
-        'Raw Period Days': e.rawPeriodLength,
+        'Measurement Period Days': e.nominalPeriodLength,
+        'Index Fill Date': e.indexDateLabel || '(none — used period start)',
+        'PDC Calc Start': e.calcStartLabel,
+        'Days Before Index Excluded': e.daysBeforeIndex,
         'Inpatient Days Excluded': e.daysExcluded,
         'Days in Period': e.effectivePeriodLength,
         'Days Covered': e.daysCovered,
