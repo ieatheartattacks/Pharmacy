@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <title>Days Covered — PDC Calculator</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Calculates Proportion of Days Covered (PDC) for medication adherence from fill dates, days' supply, a measurement period, an index fill date, and hospital admissions, using the standard PQA/CMS methodology.">
+<meta name="description" content="Calculates Proportion of Days Covered (PDC) for medication adherence from fill dates, days' supply, a measurement period, an index fill, and hospital admissions, using the standard PQA/CMS methodology.">
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 
@@ -17,22 +17,24 @@
     --ink-muted: #55655b;
     --line: rgba(24, 36, 32, 0.14);
     --line-soft: rgba(24, 36, 32, 0.08);
-    --accent: #46538f;
-    --accent-ink: #2d3766;
-    --accent-soft: rgba(70, 83, 143, 0.1);
-    --focus: #46538f;
+    --accent: #5a4fd1;
+    --accent-2: #0ea9a0;
+    --accent-ink: #3c3399;
+    --accent-soft: rgba(90, 79, 209, 0.12);
+    --focus: #5a4fd1;
 
-    --good: #2f7d5c;
-    --good-bg: #e0f0e6;
-    --good-ink: #1d5a40;
-    --warn: #a8722c;
-    --warn-bg: #f4e9d5;
-    --warn-ink: #7a5220;
-    --critical: #ac3d3d;
-    --critical-bg: #f5e0df;
-    --critical-ink: #7c2b2b;
+    --good: #1f9d6c;
+    --good-bg: #dcf4e9;
+    --good-ink: #136b49;
+    --warn: #d6872a;
+    --warn-bg: #faecd2;
+    --warn-ink: #8a5a16;
+    --critical: #d6453f;
+    --critical-bg: #fbe2e0;
+    --critical-ink: #93211d;
 
     --shadow: 0 1px 2px rgba(24,36,32,0.06), 0 8px 24px -12px rgba(24,36,32,0.18);
+    --shadow-lg: 0 4px 10px rgba(24,36,32,0.08), 0 16px 36px -14px rgba(24,36,32,0.26);
   }
 
   @media (prefers-color-scheme: dark) {
@@ -44,22 +46,24 @@
       --ink-muted: #96a89c;
       --line: rgba(231, 236, 230, 0.14);
       --line-soft: rgba(231, 236, 230, 0.08);
-      --accent: #97a5e6;
-      --accent-ink: #c3cbf2;
-      --accent-soft: rgba(151, 165, 230, 0.14);
-      --focus: #97a5e6;
+      --accent: #b6abff;
+      --accent-2: #5eead4;
+      --accent-ink: #d9d3ff;
+      --accent-soft: rgba(182, 171, 255, 0.18);
+      --focus: #b6abff;
 
-      --good: #63c497;
-      --good-bg: rgba(99, 196, 151, 0.14);
-      --good-ink: #8fdcb5;
-      --warn: #dba75f;
-      --warn-bg: rgba(219, 167, 95, 0.14);
-      --warn-ink: #eec38c;
-      --critical: #e28683;
-      --critical-bg: rgba(226, 134, 131, 0.14);
-      --critical-ink: #f0adaa;
+      --good: #4ade94;
+      --good-bg: rgba(74, 222, 148, 0.16);
+      --good-ink: #93f0c0;
+      --warn: #f0b15e;
+      --warn-bg: rgba(240, 177, 94, 0.16);
+      --warn-ink: #ffd49a;
+      --critical: #ff8a84;
+      --critical-bg: rgba(255, 138, 132, 0.16);
+      --critical-ink: #ffb8b3;
 
       --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 12px 32px -16px rgba(0,0,0,0.5);
+      --shadow-lg: 0 4px 12px rgba(0,0,0,0.35), 0 20px 44px -16px rgba(0,0,0,0.6);
     }
   }
 
@@ -71,25 +75,35 @@
     --ink-muted: #96a89c;
     --line: rgba(231, 236, 230, 0.14);
     --line-soft: rgba(231, 236, 230, 0.08);
-    --accent: #97a5e6;
-    --accent-ink: #c3cbf2;
-    --accent-soft: rgba(151, 165, 230, 0.14);
-    --focus: #97a5e6;
+    --accent: #b6abff;
+    --accent-2: #5eead4;
+    --accent-ink: #d9d3ff;
+    --accent-soft: rgba(182, 171, 255, 0.18);
+    --focus: #b6abff;
 
-    --good: #63c497;
-    --good-bg: rgba(99, 196, 151, 0.14);
-    --good-ink: #8fdcb5;
-    --warn: #dba75f;
-    --warn-bg: rgba(219, 167, 95, 0.14);
-    --warn-ink: #eec38c;
-    --critical: #e28683;
-    --critical-bg: rgba(226, 134, 131, 0.14);
-    --critical-ink: #f0adaa;
+    --good: #4ade94;
+    --good-bg: rgba(74, 222, 148, 0.16);
+    --good-ink: #93f0c0;
+    --warn: #f0b15e;
+    --warn-bg: rgba(240, 177, 94, 0.16);
+    --warn-ink: #ffd49a;
+    --critical: #ff8a84;
+    --critical-bg: rgba(255, 138, 132, 0.16);
+    --critical-ink: #ffb8b3;
 
     --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 12px 32px -16px rgba(0,0,0,0.5);
+    --shadow-lg: 0 4px 12px rgba(0,0,0,0.35), 0 20px 44px -16px rgba(0,0,0,0.6);
   }
 
   * { box-sizing: border-box; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
 
   body {
     margin: 0;
@@ -116,6 +130,21 @@
     text-transform: uppercase;
     color: var(--accent-ink);
     font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .55; transform: scale(1.35); }
   }
 
   h1 {
@@ -125,6 +154,13 @@
     margin: 6px 0 10px;
     text-wrap: balance;
     letter-spacing: -0.01em;
+  }
+
+  .h1-accent {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 
   .dek {
@@ -169,12 +205,6 @@
     gap: 16px;
   }
 
-  .index-date-row {
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px dashed var(--line);
-  }
-
   label {
     display: block;
     font-size: 12.5px;
@@ -208,7 +238,7 @@
 
   .fills-head {
     display: grid;
-    grid-template-columns: 28px 1fr 130px 32px;
+    grid-template-columns: 28px 1fr 110px 56px 32px;
     gap: 12px;
     font-size: 11.5px;
     letter-spacing: 0.06em;
@@ -217,9 +247,13 @@
     padding: 0 2px;
   }
 
+  .fills-head span:nth-child(4) {
+    text-align: center;
+  }
+
   .fill-row {
     display: grid;
-    grid-template-columns: 28px 1fr 130px 32px;
+    grid-template-columns: 28px 1fr 110px 56px 32px;
     gap: 12px;
     align-items: center;
   }
@@ -229,6 +263,23 @@
     font-size: 13px;
     color: var(--ink-muted);
     text-align: center;
+  }
+
+  .fill-index-check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .fill-index-check input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: var(--accent);
+    transition: transform .15s ease;
+  }
+  .fill-index-check input[type="checkbox"]:checked {
+    transform: scale(1.18);
   }
 
   .fills-head.admission-head,
@@ -269,16 +320,19 @@
     background: var(--card-2);
     color: var(--ink);
     cursor: pointer;
-    transition: background .15s, border-color .15s, color .15s;
+    transition: background .15s, border-color .15s, color .15s, transform .15s;
   }
-  button.pill:hover { border-color: var(--accent); color: var(--accent-ink); }
+  button.pill:hover { border-color: var(--accent); color: var(--accent-ink); transform: translateY(-1px); }
+  button.pill:active { transform: translateY(0) scale(0.96); }
 
   button.pill.primary {
-    background: var(--accent);
-    border-color: var(--accent);
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    border-color: transparent;
     color: #fdfdfb;
+    box-shadow: 0 2px 10px -2px var(--accent-soft);
   }
-  button.pill.primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
+  button.pill.primary:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 4px 16px -2px var(--accent-soft); }
+  button.pill.primary:active { transform: translateY(0) scale(0.96); }
 
   .ghost-note {
     font-size: 12.5px;
@@ -299,16 +353,54 @@
     padding: 6px 10px;
   }
 
+  .pdc-ring-wrap {
+    position: relative;
+    width: 150px;
+    height: 150px;
+    margin: 0 auto;
+  }
+
+  .pdc-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .pdc-ring-track {
+    fill: none;
+    stroke: var(--line-soft);
+    stroke-width: 9;
+  }
+  .pdc-ring-fill {
+    fill: none;
+    stroke-width: 9;
+    stroke-linecap: round;
+    stroke-dasharray: 326.73;
+    stroke-dashoffset: 326.73;
+    transition: stroke-dashoffset .9s cubic-bezier(.4,0,.2,1), stroke .3s;
+  }
+
   .pdc-number {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-family: "IBM Plex Mono", monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 52px;
+    font-size: 38px;
     font-weight: 600;
     line-height: 1;
     letter-spacing: -0.02em;
   }
 
-  .pdc-number .unit { font-size: 24px; opacity: .7; }
+  .pdc-number-row {
+    display: inline-flex;
+    align-items: baseline;
+  }
+
+  .pdc-number .unit { font-size: 18px; opacity: .7; margin-left: 1px; }
 
   .badge {
     display: inline-flex;
@@ -324,10 +416,21 @@
     font-weight: 500;
   }
   .badge .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .badge .badge-icon { width: 13px; height: 13px; flex: none; }
   .badge.good { background: var(--good-bg); color: var(--good-ink); }
   .badge.good .dot { background: var(--good); }
   .badge.critical { background: var(--critical-bg); color: var(--critical-ink); }
   .badge.critical .dot { background: var(--critical); }
+
+  #results-card { position: relative; }
+  .confetti-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 5;
+  }
 
   .stat-grid {
     display: grid;
@@ -399,7 +502,9 @@
     flex-wrap: wrap;
   }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
-  .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .legend i { width: 12px; height: 8px; border-radius: 999px; display: inline-block; }
+
+  canvas#timeline { transform-origin: left center; }
 
   .method-note {
     margin-top: 18px;
@@ -464,6 +569,7 @@
   button.pill:disabled:hover {
     border-color: var(--line);
     color: var(--ink);
+    transform: none;
   }
 
   .validation {
@@ -487,17 +593,19 @@
     .result-top { grid-template-columns: 1fr; text-align: center; }
     .stat-grid { grid-template-columns: 1fr 1fr; }
     .fills-head { display: none; }
-    .fill-row { grid-template-columns: 1fr 100px 32px; }
+    .fill-row { grid-template-columns: 1fr 90px 40px 32px; }
     .fill-index { display: none; }
   }
 </style>
+
+
 </head>
 <body>
 <div class="wrap">
 
   <header class="page">
-    <div class="eyebrow">Medication adherence</div>
-    <h1>Days Covered</h1>
+    <div class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>Medication adherence</div>
+    <h1>Days <span class="h1-accent">Covered</span></h1>
     <p class="dek">Enter a patient's fill dates and days' supply against a measurement period to get their Proportion of Days Covered (PDC) — the PQA/CMS standard used in Star Ratings, starting the calculation at the index fill date, with overlapping early fills absorbed rather than double‑counted.</p>
   </header>
 
@@ -528,13 +636,7 @@
         <input type="date" id="period-end">
       </div>
     </div>
-    <div class="period-row index-date-row">
-      <div>
-        <label for="index-date">Index fill date (optional)</label>
-        <input type="date" id="index-date">
-      </div>
-    </div>
-    <p class="ghost-note">PQA/CMS starts the PDC calculation at the patient's index fill — their first fill within the measurement period — not at the period start. Set it here to shorten the denominator accordingly; leave it blank to calculate from the period start date instead.</p>
+    <p class="ghost-note">Mark a fill as the index fill in the Fill history section below to start the PDC calculation there instead of at the period start date.</p>
   </section>
 
   <section class="card">
@@ -558,6 +660,7 @@
       <span></span>
       <span>Fill date</span>
       <span>Days' supply</span>
+      <span>Index</span>
       <span></span>
     </div>
     <div class="fills-table" id="fills-table"></div>
@@ -565,10 +668,11 @@
       <button class="pill" id="add-row" type="button">+ Add fill</button>
       <button class="pill" id="clear-rows" type="button">Clear all</button>
     </div>
-    <p class="ghost-note">Order doesn't matter — fills are sorted by date automatically. Leave a row blank to ignore it.</p>
+    <p class="ghost-note">Order doesn't matter — fills are sorted by date automatically. Leave a row blank to ignore it. Check "Index" beside a fill to mark it as the patient's index (first) fill — PQA/CMS then starts the PDC calculation there instead of at the period start; leave none checked to calculate from the period start.</p>
   </section>
 
   <section class="card" id="results-card">
+    <canvas class="confetti-canvas" id="confetti-canvas" aria-hidden="true"></canvas>
     <div class="section-label">Result</div>
     <div id="results-body"></div>
     <div class="log-add-row">
@@ -608,7 +712,6 @@
   const clearBtn = document.getElementById('clear-rows');
   const periodStart = document.getElementById('period-start');
   const periodEnd = document.getElementById('period-end');
-  const indexDateInput = document.getElementById('index-date');
   const resultsBody = document.getElementById('results-body');
   const mrnInput = document.getElementById('mrn-input');
   const medInput = document.getElementById('med-input');
@@ -626,6 +729,7 @@
 
   let lastValidResult = null;
   let patientLog = [];
+  let prevAdherent = null;
 
   let rowSeq = 0;
 
@@ -638,6 +742,7 @@
       <span class="fill-index"></span>
       <input type="date" class="fill-date" value="${dateVal || ''}">
       <input type="number" class="fill-supply" min="1" step="1" placeholder="days" value="${supplyVal || ''}">
+      <span class="fill-index-check"><input type="checkbox" class="index-fill-checkbox" title="Mark this fill as the patient's index (first) fill for PDC calculation"></span>
       <button type="button" class="remove-btn" title="Remove this fill">&times;</button>
     `;
     row.querySelector('.remove-btn').addEventListener('click', () => {
@@ -647,6 +752,14 @@
     });
     row.querySelector('.fill-date').addEventListener('input', recalculate);
     row.querySelector('.fill-supply').addEventListener('input', recalculate);
+    row.querySelector('.index-fill-checkbox').addEventListener('change', (e) => {
+      if (e.target.checked) {
+        fillsTable.querySelectorAll('.index-fill-checkbox').forEach(cb => {
+          if (cb !== e.target) cb.checked = false;
+        });
+      }
+      recalculate();
+    });
     return row;
   }
 
@@ -669,7 +782,6 @@
   });
   periodStart.addEventListener('input', recalculate);
   periodEnd.addEventListener('input', recalculate);
-  indexDateInput.addEventListener('input', recalculate);
 
   // ---- hospital admissions ----
   function makeAdmissionRow(admitVal, dischargeVal) {
@@ -725,9 +837,11 @@
   }
 
   function recalculate() {
-    const sIso = periodStart.value, eIso = periodEnd.value, idxIso = indexDateInput.value;
+    const sIso = periodStart.value, eIso = periodEnd.value;
     const rawPeriodStartDay = toDayNum(sIso);
     const endDay = toDayNum(eIso);
+    const checkedIndexRow = [...fillsTable.children].find(row => row.querySelector('.index-fill-checkbox').checked);
+    const idxIso = checkedIndexRow ? checkedIndexRow.querySelector('.fill-date').value : '';
     const indexDay = idxIso ? toDayNum(idxIso) : null;
     const startDay = indexDay !== null ? indexDay : rawPeriodStartDay;
 
@@ -748,31 +862,37 @@
     if (rawPeriodStartDay === null || endDay === null) {
       resultsBody.innerHTML = `<p class="empty-state">Enter a measurement period start and end date to calculate PDC.</p>`;
       lastValidResult = null;
+      prevAdherent = null;
       return;
     }
     if (endDay < rawPeriodStartDay) {
       resultsBody.innerHTML = `<div class="validation">End date must be on or after the start date.</div>`;
       lastValidResult = null;
+      prevAdherent = null;
       return;
     }
     if (indexDay !== null && indexDay < rawPeriodStartDay) {
-      resultsBody.innerHTML = `<div class="validation">The index fill date should be on or after the measurement period start date.</div>`;
+      resultsBody.innerHTML = `<div class="validation">The fill marked as index falls before the measurement period start date — uncheck it or adjust the period start.</div>`;
       lastValidResult = null;
+      prevAdherent = null;
       return;
     }
     if (indexDay !== null && indexDay > endDay) {
-      resultsBody.innerHTML = `<div class="validation">The index fill date must be on or before the period end date.</div>`;
+      resultsBody.innerHTML = `<div class="validation">The fill marked as index falls after the period end date — uncheck it or adjust the period end.</div>`;
       lastValidResult = null;
+      prevAdherent = null;
       return;
     }
     if (invalidAdmission) {
       resultsBody.innerHTML = `<div class="validation">A discharge date is before its admission date — fix the admission rows to calculate PDC.</div>`;
       lastValidResult = null;
+      prevAdherent = null;
       return;
     }
     if (rawFills.length === 0) {
       resultsBody.innerHTML = `<p class="empty-state">Add at least one fill (date + days' supply) to calculate PDC.</p>`;
       lastValidResult = null;
+      prevAdherent = null;
       return;
     }
 
@@ -832,6 +952,7 @@
     if (effectivePeriodLength <= 0) {
       resultsBody.innerHTML = `<div class="validation">The hospital admission(s) span the entire measurement period — no days remain to calculate PDC.</div>`;
       lastValidResult = null;
+      prevAdherent = null;
       return;
     }
 
@@ -856,15 +977,26 @@
     renderResults(result);
   }
 
+  const CHECK_ICON = '<svg class="badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg>';
+  const ALERT_ICON = '<svg class="badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+  const RING_CIRCUMFERENCE = 326.73;
+
   function renderResults(r) {
     const badgeClass = r.adherent ? 'good' : 'critical';
     const badgeText = r.adherent ? 'Adherent · PDC ≥ 80%' : 'Below 80% threshold';
+    const badgeIcon = r.adherent ? CHECK_ICON : ALERT_ICON;
 
     resultsBody.innerHTML = `
       <div class="result-top">
         <div class="pdc-figure">
-          <div class="pdc-number">${r.pdc.toFixed(1)}<span class="unit">%</span></div>
-          <div class="badge ${badgeClass}"><span class="dot"></span>${badgeText}</div>
+          <div class="pdc-ring-wrap">
+            <svg class="pdc-ring" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="pdc-ring-track" cx="60" cy="60" r="52"></circle>
+              <circle class="pdc-ring-fill" cx="60" cy="60" r="52"></circle>
+            </svg>
+            <div class="pdc-number"><span class="pdc-number-row"><span class="pdc-number-value">0.0</span><span class="unit">%</span></span></div>
+          </div>
+          <div class="badge ${badgeClass}">${badgeIcon}${badgeText}</div>
         </div>
         <div class="stat-grid">
           <div class="stat">
@@ -961,6 +1093,104 @@
     `;
 
     drawTimeline(r);
+    animateRing(r.pdc, r.adherent);
+    if (r.adherent && prevAdherent !== true) {
+      burstConfetti();
+    }
+    prevAdherent = r.adherent;
+  }
+
+  function animateRing(pdc, adherent) {
+    const ring = resultsBody.querySelector('.pdc-ring-fill');
+    const numberEl = resultsBody.querySelector('.pdc-number-value');
+    if (!ring || !numberEl) return;
+    const color = getToken(adherent ? '--good' : '--critical') || (adherent ? '#1f9d6c' : '#d6453f');
+    ring.style.stroke = color;
+    const clamped = Math.max(0, Math.min(pdc, 100));
+    const targetOffset = RING_CIRCUMFERENCE * (1 - clamped / 100);
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      ring.style.strokeDashoffset = targetOffset;
+      numberEl.textContent = pdc.toFixed(1);
+      return;
+    }
+    ring.style.strokeDashoffset = RING_CIRCUMFERENCE;
+    ring.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      ring.style.strokeDashoffset = targetOffset;
+    });
+    const duration = 700;
+    const start = performance.now();
+    function tick(now) {
+      if (!resultsBody.contains(numberEl)) return;
+      const t = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - t, 3);
+      numberEl.textContent = (pdc * eased).toFixed(1);
+      if (t < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        numberEl.textContent = pdc.toFixed(1);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function burstConfetti() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const canvas = document.getElementById('confetti-canvas');
+    const card = document.getElementById('results-card');
+    if (!canvas || !card) return;
+    const rect = card.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const colors = [
+      getToken('--good') || '#1f9d6c',
+      getToken('--accent') || '#5a4fd1',
+      getToken('--accent-2') || '#0ea9a0',
+      getToken('--warn') || '#d6872a'
+    ];
+    const pieces = Array.from({ length: 34 }, () => ({
+      x: rect.width / 2 + (Math.random() - 0.5) * 80,
+      y: 36,
+      vx: (Math.random() - 0.5) * 4.2,
+      vy: -Math.random() * 3 - 1.5,
+      size: 4 + Math.random() * 4,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * Math.PI,
+      vrot: (Math.random() - 0.5) * 0.3
+    }));
+    const gravity = 0.09;
+    const duration = 1100;
+    const start = performance.now();
+    function frame(now) {
+      const elapsed = now - start;
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      pieces.forEach(p => {
+        p.vy += gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - elapsed / duration);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        ctx.restore();
+      });
+      if (elapsed < duration) {
+        requestAnimationFrame(frame);
+      } else {
+        ctx.clearRect(0, 0, rect.width, rect.height);
+      }
+    }
+    requestAnimationFrame(frame);
   }
 
   function drawTimeline(r) {
@@ -1028,6 +1258,17 @@
       tick.title = `Fill ${f.dateIso} · ${f.supply}d supply`;
       holder.appendChild(tick);
     });
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduceMotion) {
+      canvas.style.transition = 'none';
+      canvas.style.transform = 'scaleX(0)';
+      canvas.getBoundingClientRect();
+      canvas.style.transition = 'transform .7s cubic-bezier(.3,0,.2,1)';
+      requestAnimationFrame(() => { canvas.style.transform = 'scaleX(1)'; });
+    } else {
+      canvas.style.transform = 'none';
+    }
   }
 
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -1196,5 +1437,6 @@
   renderLog();
 })();
 </script>
+
 </body>
 </html>
