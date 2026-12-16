@@ -6,187 +6,189 @@
 <title>SUPD Star Calculator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: setup card up front, then a sticky live-result bar over two columns (inputs left, results right). */
+/* Layout: cut points up front, then a sticky result bar over two columns (inputs left, results right).
+   Chrome stays neutral. Teal marks the primary action and the star level you land on. */
 :root {
-  --bg: #f4f6f5;
+  --bg: #f6f7f6;
   --surface: #ffffff;
   --ink: #18282c;
   --muted: #5a6b70;
-  --line: #d8dfdd;
+  --line: rgba(24, 40, 44, 0.12);
   --accent: #0e6b6b;
+  --accent-hover: #0a5555;
   --accent-ink: #ffffff;
-  --soft: #eaf1f0;
+  --soft: #eef1f0;
   --good: #1d7a45;
   --warn: #8f5a00;
   --bad: #b0372b;
-  --b1: #e3e9e8;
-  --b2: #bcd5d3;
-  --b3: #85b8b5;
-  --b4: #3f8f8c;
-  --b5: #0e6b6b;
+  --b1: #e9ecec; --b2: #dfe3e3; --b3: #d4d9d9; --b4: #c8cfcf; --b5: #bcc5c5;
   --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Consolas, monospace;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #101a1c; --surface: #172426; --ink: #e6eeee; --muted: #9bb0b3; --line: #2b3f42;
-    --accent: #5fc2bd; --accent-ink: #08201f; --soft: #1c2e30;
+    --bg: #101a1c; --surface: #172426; --ink: #e6eeee; --muted: #9bb0b3; --line: rgba(230, 238, 238, 0.12);
+    --accent: #5fc2bd; --accent-hover: #86d7d2; --accent-ink: #08201f; --soft: #1c2e30;
     --good: #5bc489; --warn: #e0b04f; --bad: #f08a7e;
-    --b1: #22373a; --b2: #2d5558; --b3: #3b7a7a; --b4: #4fa5a2; --b5: #7fd3cd;
+    --b1: #1f2e30; --b2: #263739; --b3: #2d4143; --b4: #354b4d; --b5: #3d5557;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #101a1c; --surface: #172426; --ink: #e6eeee; --muted: #9bb0b3; --line: #2b3f42;
-  --accent: #5fc2bd; --accent-ink: #08201f; --soft: #1c2e30;
+  --bg: #101a1c; --surface: #172426; --ink: #e6eeee; --muted: #9bb0b3; --line: rgba(230, 238, 238, 0.12);
+  --accent: #5fc2bd; --accent-hover: #86d7d2; --accent-ink: #08201f; --soft: #1c2e30;
   --good: #5bc489; --warn: #e0b04f; --bad: #f08a7e;
-  --b1: #22373a; --b2: #2d5558; --b3: #3b7a7a; --b4: #4fa5a2; --b5: #7fd3cd;
+  --b1: #1f2e30; --b2: #263739; --b3: #2d4143; --b4: #354b4d; --b5: #3d5557;
   color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; }
-body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.45; }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
-h1 { font-size: 26px; margin: 0 0 4px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
-h2 { font-size: 16px; margin: 0 0 4px; font-weight: 600; text-wrap: balance; }
-.sub { color: var(--muted); margin: 0 0 20px; max-width: 65ch; }
-.hint { color: var(--muted); font-size: 13px; margin: 2px 0 12px; max-width: 65ch; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
-.card + .card { margin-top: 14px; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 20px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 48px; }
+h1 { font-size: 28px; line-height: 32px; margin: 0 0 8px; font-weight: 500; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 16px; line-height: 24px; margin: 0 0 4px; font-weight: 500; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0 0 24px; max-width: 65ch; }
+.hint { color: var(--muted); font-size: 12px; line-height: 16px; margin: 0 0 16px; max-width: 65ch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
 
-label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+label { display: block; font-size: 14px; line-height: 20px; font-weight: 500; margin-bottom: 4px; }
 input[type="text"], input[type="number"], select {
-  width: 100%; font: inherit; font-family: var(--mono); font-size: 15px; color: var(--ink);
-  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+  width: 100%; font: inherit; font-family: var(--mono); font-size: 14px; line-height: 20px; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px;
 }
-input[type="text"] { font-family: var(--font); }
-select { font-family: var(--font); }
+input[type="text"], select { font-family: var(--font); }
 input:focus-visible, select:focus-visible, button:focus-visible, input[type="range"]:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 input[type="range"] { width: 100%; accent-color: var(--accent); }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
-.cuts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.cuts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
 .cuts .unit { position: relative; }
-.cuts .unit span { position: absolute; right: 10px; top: 9px; color: var(--muted); font-family: var(--mono); pointer-events: none; }
-.cuts input { padding-right: 24px; }
-.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
-button { font: inherit; cursor: pointer; border-radius: 6px; }
-button.primary { background: var(--accent); color: var(--accent-ink); border: 0; padding: 9px 16px; font-weight: 600; }
-button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); padding: 7px 12px; }
-button.link { background: none; border: 0; color: var(--accent); text-decoration: underline; padding: 6px 2px; }
-.err { color: var(--bad); font-size: 13px; min-height: 18px; margin: 8px 0 0; }
+.cuts .unit span { position: absolute; right: 12px; top: 0; bottom: 0; display: flex; align-items: center; color: var(--muted); font-family: var(--mono); pointer-events: none; }
+.cuts input { padding-right: 28px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+button { font: inherit; cursor: pointer; border-radius: 8px; min-height: 36px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border: 1px solid transparent; padding: 8px 16px; font-weight: 500; }
+button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); padding: 8px 16px; }
+button.link { background: none; border: 0; color: var(--accent); text-decoration: underline; padding: 8px 4px; }
+button.primary:hover { background: var(--accent-hover); }
+button.ghost:hover { background: var(--soft); }
+button.link:hover { color: var(--accent-hover); }
+button:active { transform: scale(0.98); }
+.err { color: var(--bad); font-size: 12px; line-height: 16px; min-height: 16px; margin: 8px 0 0; }
 
-.cutsbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; margin-bottom: 14px; }
-.cutsbar .chips { display: flex; flex-wrap: wrap; gap: 6px 14px; font-family: var(--mono); font-size: 13px; }
-.cutsbar .chips b { font-family: var(--font); font-weight: 600; }
+.cutsbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; margin-bottom: 16px; }
+.cutsbar .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.cutsbar .chips b { font-family: var(--font); font-size: 14px; font-weight: 500; color: var(--ink); }
 
 .live {
-  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px;
-  background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px;
+  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 20px; margin-bottom: 16px;
 }
-.live .big { font-family: var(--mono); font-size: 22px; font-weight: 500; }
-.live .stars { font-size: 18px; letter-spacing: 1px; }
+.live .big { font-family: var(--mono); font-size: 24px; line-height: 28px; font-weight: 500; display: block; }
+.live .stars { font-size: 16px; line-height: 28px; letter-spacing: 2px; color: var(--accent); display: block; }
 .live .next { font-size: 14px; flex: 1 1 260px; }
-.live .lbl { font-size: 12px; opacity: 0.85; display: block; }
+.live .lbl { font-size: 12px; line-height: 16px; color: var(--muted); display: block; }
 
-.cols { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 14px; align-items: start; }
-.stack { display: flex; flex-direction: column; gap: 14px; }
-.card h2 .n { font-family: var(--mono); color: var(--accent); margin-right: 6px; }
-.field { margin-bottom: 12px; }
+.cols { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.field { margin-bottom: 16px; }
 .field:last-child { margin-bottom: 0; }
-.field small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
-.pair { display: grid; grid-template-columns: 1fr 84px; gap: 12px; align-items: center; }
+.field small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; margin-top: 4px; }
+.pair { display: grid; grid-template-columns: 1fr 88px; gap: 16px; align-items: center; }
 .pair input[type="number"] { text-align: right; }
 .warns { margin: 0; padding: 0; list-style: none; }
-.warns li { color: var(--warn); font-size: 13px; padding: 6px 10px; border-left: 3px solid var(--warn); background: var(--soft); border-radius: 4px; margin-bottom: 6px; }
+.warns li { color: var(--warn); font-size: 14px; padding: 8px 12px; border-left: 3px solid var(--warn); background: var(--soft); border-radius: 4px; margin-bottom: 8px; }
 
-.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.tile { border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--bg); }
-.tile .k { font-size: 12px; color: var(--muted); }
-.tile .v { font-family: var(--mono); font-size: 24px; font-weight: 500; margin: 2px 0; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+.tile { border: 1px solid var(--line); border-radius: 8px; padding: 16px; background: var(--bg); }
+.tile .k { font-size: 12px; line-height: 16px; color: var(--muted); }
+.tile .v { font-family: var(--mono); font-size: 24px; line-height: 32px; font-weight: 500; margin: 4px 0; }
 .tile .s { letter-spacing: 1px; }
-.tile .c { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-.tile.hl { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.tile .c { font-family: var(--mono); font-size: 12px; line-height: 16px; color: var(--muted); margin-top: 4px; }
+.tile.hl { border-color: var(--accent); }
 
-.scale { margin: 6px 0 4px; padding: 0 10px; }
-.scale .lab { position: relative; display: flex; font-size: 12px; color: var(--muted); height: 18px; }
+.scale { margin: 20px 0 4px; padding: 0 8px; }
+.scale .lab { position: relative; display: flex; font-size: 12px; line-height: 16px; color: var(--muted); height: 20px; }
 .scale .lab span { text-align: center; white-space: nowrap; }
-.track { position: relative; display: flex; height: 14px; margin: 2px 0; border-radius: 7px; }
-.track .seg:first-child { border-radius: 7px 0 0 7px; }
-.track .seg:last-child { border-radius: 0 7px 7px 0; }
+.track { position: relative; display: flex; height: 16px; border-radius: 4px; }
 .track .seg { height: 100%; }
-.ticks { position: relative; height: 22px; }
-.ticks span { position: absolute; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; padding-top: 4px; }
-.ticks span::before { content: ""; position: absolute; left: 50%; top: -18px; height: 18px; border-left: 1px dashed var(--muted); }
+.track .seg:nth-child(1) { background: var(--b1); border-radius: 4px 0 0 4px; }
+.track .seg:nth-child(2) { background: var(--b2); }
+.track .seg:nth-child(3) { background: var(--b3); }
+.track .seg:nth-child(4) { background: var(--b4); }
+.track .seg:nth-child(5) { background: var(--b5); border-radius: 0 4px 4px 0; }
+.track .seg.on { background: var(--accent); }
+.ticks { position: relative; height: 28px; }
+.ticks span { position: absolute; top: 0; transform: translateX(-50%); font-family: var(--mono); font-size: 12px; line-height: 16px; color: var(--muted); white-space: nowrap; padding-top: 8px; }
+.ticks span::before { content: ""; position: absolute; left: 50%; top: 0; height: 6px; border-left: 1px solid var(--muted); }
 .mk { position: absolute; top: 50%; width: 16px; height: 16px; transform: translate(-50%, -50%); border: 2px solid var(--ink); background: var(--surface); border-radius: 50%; }
-.mk.proj { background: var(--ink); }
-.mk.scen { border-radius: 2px; transform: translate(-50%, -50%) rotate(45deg); background: var(--accent); border-color: var(--ink); }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-top: 6px; }
-.legend i { display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px; border: 2px solid var(--ink); background: var(--surface); border-radius: 50%; }
+.mk.proj { background: var(--ink); border-color: var(--surface); box-shadow: 0 0 0 1px var(--ink); }
+.mk.scen { border-radius: 2px; transform: translate(-50%, -50%) rotate(45deg); background: var(--ink); border-color: var(--surface); box-shadow: 0 0 0 1px var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; line-height: 16px; color: var(--muted); margin-top: 8px; }
+.legend i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--ink); background: var(--surface); border-radius: 50%; }
 .legend i.proj { background: var(--ink); }
-.legend i.scen { background: var(--accent); border-radius: 2px; transform: rotate(45deg); }
+.legend i.scen { background: var(--ink); border-radius: 2px; transform: rotate(45deg); }
 
 .tw { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { text-align: right; padding: 8px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-th:first-child, td:first-child { text-align: left; white-space: normal; }
-th { font-size: 12px; font-weight: 500; color: var(--muted); }
+th, td { text-align: right; padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; white-space: nowrap; padding-left: 8px; }
+th { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--muted); }
 td.m { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 tr.cur td { background: var(--soft); }
-.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.pill { display: inline-block; font-size: 12px; line-height: 16px; font-weight: 500; padding: 4px 8px; border-radius: 999px; border: 1px solid currentColor; }
 .pill.met { color: var(--good); }
 .pill.not { color: var(--muted); }
 .up { color: var(--good); }
 .down { color: var(--bad); }
-.note { font-size: 12px; color: var(--muted); margin: 10px 0 0; max-width: 75ch; }
-textarea { width: 100%; font-family: var(--mono); font-size: 12px; min-height: 120px; margin-top: 10px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.note { font-size: 12px; line-height: 16px; color: var(--muted); margin: 12px 0 0; max-width: 75ch; }
+textarea { width: 100%; font-family: var(--mono); font-size: 12px; line-height: 16px; min-height: 120px; margin-top: 12px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
 
-
-.rgrid { display: grid; grid-template-columns: 1fr 76px 76px; gap: 8px 10px; align-items: center; }
-.rgrid .hd { font-size: 12px; color: var(--muted); }
+.rgrid { display: grid; grid-template-columns: 1fr 80px 80px; gap: 8px 12px; align-items: center; }
+.rgrid .hd { font-size: 12px; line-height: 16px; color: var(--muted); }
 .rgrid .hd.r { text-align: right; }
 .rgrid label { margin: 0; font-weight: 400; }
-.rgrid input[type="number"] { text-align: right; padding: 6px 8px; }
-.rgrid .calc { font-family: var(--mono); text-align: right; padding: 6px 8px; color: var(--muted); }
+.rgrid input[type="number"] { text-align: right; }
 .bar { display: inline-block; width: 60px; height: 8px; background: var(--b1); border-radius: 4px; vertical-align: middle; margin-left: 8px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--accent); }
-.tp { margin: 12px 0 0; padding-left: 20px; }
+.tp { margin: 16px 0 0; padding-left: 20px; }
 .tp li { margin-bottom: 4px; max-width: 75ch; }
 .sel { max-width: 260px; margin-bottom: 8px; }
 
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.12s ease; }
+}
 @media (max-width: 860px) {
   .cols { grid-template-columns: minmax(0, 1fr); }
   .tiles { grid-template-columns: 1fr; }
   .cuts { grid-template-columns: 1fr 1fr; }
 }
-@media (max-width: 420px) {
+@media (max-width: 480px) {
+  .wrap { padding: 24px 16px 48px; }
   .grid2 { grid-template-columns: 1fr; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .mk { transition: left 0.15s ease; }
 }
 </style>
 </head>
 <body>
 <main class="wrap">
   <h1>SUPD Star Calculator</h1>
-  <p class="sub">Statin Use in Persons with Diabetes. Enter your payor's cut points, then see how pending exclusions, recent fills and outreach move your year-end rate, and which failure reasons are holding it back.</p>
+  <p class="sub">Model your year-end SUPD rate against your payor's cut points, and see which failure reasons are holding it back.</p>
 
   <section id="setup" class="card" aria-labelledby="setupH">
-    <h2 id="setupH"><span class="n">1</span>Payor cut points</h2>
-    <p class="hint">Use the minimum rate for each star level from your payor's measure sheet. Counts only, no patient identifiers.</p>
+    <h2 id="setupH">Payor cut points</h2>
+    <p class="hint">Minimum rate for each star level, from your payor's measure sheet. Counts only, no patient identifiers.</p>
 
     <div id="savedRow" class="field" hidden>
       <label for="saved">Saved payors</label>
       <select id="saved"></select>
-      <small>Saved on this device and browser only. Type a payor name and cut points below, then click Start modeling to save a new one.</small>
-      <button id="delSaved" class="link" type="button">Delete the selected saved payor</button>
+      <small>Saved in this browser only. Enter a name and cut points, then start modeling to save a new payor.</small>
+      <button id="delSaved" class="link" type="button">Delete saved payor</button>
     </div>
 
     <div class="grid2">
@@ -213,13 +215,13 @@ textarea { width: 100%; font-family: var(--mono); font-size: 12px; min-height: 1
         <option value="none">Compare the exact rate to the cut point</option>
         <option value="whole">Round the rate to a whole percent first</option>
       </select>
-      <small>Below the 2 star minimum counts as 1 star. Confirm the rounding rule in your payor's methodology.</small>
+      <small>Below the 2 star minimum is 1 star. Check your payor's rounding rule.</small>
     </div>
 
     <p id="setupErr" class="err" role="alert"></p>
     <div class="row">
       <button id="go" class="primary" type="button">Start modeling</button>
-      <button id="example" class="link" type="button">Fill in example numbers (not real payor data)</button>
+      <button id="example" class="link" type="button">Load example numbers</button>
     </div>
   </section>
 
@@ -231,66 +233,63 @@ textarea { width: 100%; font-family: var(--mono); font-size: 12px; min-height: 1
         <button id="edit" class="ghost" type="button">Edit cut points</button>
       </div>
     </div>
-    <p id="exportMsg" class="hint" role="status" style="margin:-6px 0 10px"></p>
+    <p id="exportMsg" class="hint" role="status" style="margin:-8px 0 12px"></p>
 
     <div class="live" id="live" aria-live="polite"></div>
 
     <div class="cols">
       <div class="stack">
         <section class="card" aria-labelledby="h2">
-          <h2 id="h2"><span class="n">2</span>Payor report today</h2>
-          <p class="hint">As the payor currently reports it.</p>
+          <h2 id="h2">Payor report today</h2>
+          <p class="hint">As the payor reports it today. Anyone outside the numerator is failing.</p>
           <div class="field">
             <label for="den">Denominator</label>
-            <input type="number" id="den" min="0" step="1" inputmode="numeric" placeholder="Eligible members">
-            <small>All members in the measure, with exclusions already applied.</small>
+            <input type="number" id="den" min="0" step="1" inputmode="numeric" placeholder="Members in the measure">
+            <small>After exclusions already applied</small>
           </div>
           <div class="field">
             <label for="num">Numerator</label>
             <input type="number" id="num" min="0" step="1" inputmode="numeric" placeholder="Members with a statin fill">
-            <small>Members already counted as having a statin fill. Everyone else in the denominator is currently failing.</small>
           </div>
         </section>
 
         <section class="card" aria-labelledby="h3">
-          <h2 id="h3"><span class="n">3</span>Exclusion</h2>
-          <p class="hint">Failing patients you have submitted for removal from the denominator.</p>
+          <h2 id="h3">Exclusion</h2>
+          <p class="hint">Failing patients you submitted for removal from the denominator.</p>
           <div class="field">
             <label for="exG">Patients with an exclusion pending</label>
             <input type="number" id="exG" min="0" step="1" inputmode="numeric" value="0">
-            <small>Each one accepted lowers the denominator by one, so the rate goes up.</small>
+            <small>Each one accepted lowers the denominator, so the rate goes up.</small>
           </div>
           <div class="field">
-            <label for="accN">Expected to be accepted</label>
+            <label for="accN">Expected to be accepted (%)</label>
             <div class="pair">
               <input type="range" id="acc" min="0" max="100" step="5" value="100" aria-label="Expected acceptance percent">
               <input type="number" id="accN" min="0" max="100" step="1" value="100" aria-label="Expected acceptance percent value">
             </div>
-            <small>Percent of these you expect the payor to approve.</small>
           </div>
         </section>
 
         <section class="card" aria-labelledby="h4">
-          <h2 id="h4"><span class="n">4</span>Recent statin fills</h2>
-          <p class="hint">Failing patients who filled a statin that the payor report does not count yet.</p>
+          <h2 id="h4">Recent statin fills</h2>
+          <p class="hint">Failing patients who filled a statin the payor has not counted yet.</p>
           <div class="field">
             <label for="rf">Patients with a recent fill</label>
             <input type="number" id="rf" min="0" step="1" inputmode="numeric" value="0">
-            <small>Do not also count them under Exclusion or the reasons below. They count toward the score if they post, but are not a failure reason.</small>
+            <small>Do not also count them under Exclusion or a reason below.</small>
           </div>
           <div class="field">
-            <label for="filN">Expected to post by year end</label>
+            <label for="filN">Expected to post by year end (%)</label>
             <div class="pair">
               <input type="range" id="fil" min="0" max="100" step="5" value="100" aria-label="Expected fill posting percent">
               <input type="number" id="filN" min="0" max="100" step="1" value="100" aria-label="Expected fill posting percent value">
             </div>
-            <small>Percent of these fills you expect to show up in the payor's data.</small>
           </div>
         </section>
 
         <section class="card" aria-labelledby="h5">
-          <h2 id="h5"><span class="n">5</span>Why patients are failing</h2>
-          <p class="hint">Sort the remaining failing patients by reason. Then enter how many of each you expect to get on a statin by year end.</p>
+          <h2 id="h5">Why patients are failing</h2>
+          <p class="hint">Sort the remaining failing patients by reason, then enter how many of each you expect to start a statin by year end.</p>
           <div class="rgrid" id="rgrid">
             <span class="hd">Reason</span><span class="hd r">Patients</span><span class="hd r">Converting</span>
           </div>
@@ -331,7 +330,7 @@ textarea { width: 100%; font-family: var(--mono); font-size: 12px; min-height: 1
           <h2 id="h8">What each star level takes</h2>
           <p class="hint">Measured from your current scenario, including the Converting column.</p>
           <div class="tw"><table id="needs"></table></div>
-          <p class="note">Patients to add assumes the denominator stays the same. Accepted exclusions assumes the numerator stays the same and the removed patients are not on a statin. Cushion is how many numerator patients could lapse before the rate drops below that cut point.</p>
+          <p class="note">Patients to add holds the denominator fixed. Accepted exclusions holds the numerator fixed and assumes the removed patients are not on a statin. Cushion is how many numerator patients could lapse before the rate drops below that cut point.</p>
           <div class="row">
             <button id="copy" class="ghost" type="button">Copy summary</button>
             <span id="copyMsg" class="hint" role="status"></span>
@@ -1007,7 +1006,7 @@ var SUPDCore = (function () {
     for (var j = 0; j < 5; j++) {
       var wp = Math.max(0, (bounds[j + 1] - bounds[j]) / span * 100);
       labHtml += '<span style="width:' + wp + '%">' + (j + 1) + '★</span>';
-      segHtml += '<div class="seg" style="width:' + wp + '%;background:var(--b' + (j + 1) + ')"></div>';
+      segHtml += '<div class="seg' + (sScen === j + 1 ? ' on' : '') + '" style="width:' + wp + '%"></div>';
     }
     cuts.forEach(function (cv) { tickHtml += '<span style="left:' + pos(cv) + '%">' + cv + '%</span>'; });
     var mk = '';
